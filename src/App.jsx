@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider } from "./auth/AuthContext";
+import { AuthProvider, useAuth } from "./auth/AuthContext";
 import ProtectedRoute from "./router/ProtectedRoute";
 import { rute, ruteKaryawan, ruteSekretaris } from "./router/rute";
 import LoginPage from "./pages/auth/LoginPage";
@@ -50,6 +50,22 @@ import DetailTindakLanjutKaryawan from "./pages/karyawan/DetailTindakLanjutKarya
      - /karyawan/tindak-lanjut/:id  (detail & update tindak lanjut karyawan)
    ======================================== */
 
+function RedirectBerandaPeran() {
+  const { sudahLogin, pengguna } = useAuth();
+
+  if (!sudahLogin) {
+    return <Navigate to={rute.login} replace />;
+  }
+
+  const tujuan = {
+    Admin: rute.beranda,
+    Sekretaris: ruteSekretaris.beranda,
+    Karyawan: ruteKaryawan.beranda,
+  }[pengguna?.peran];
+
+  return <Navigate to={tujuan || rute.login} replace />;
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -61,7 +77,7 @@ function App() {
           <Route
             path="/"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="Admin">
                 <DashboardAdmin />
               </ProtectedRoute>
             }
@@ -80,7 +96,7 @@ function App() {
           <Route
             path="/sekretaris"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="Sekretaris">
                 <DashboardSekretaris />
               </ProtectedRoute>
             }
@@ -114,7 +130,7 @@ function App() {
             <Route path="*" element={<Navigate to={ruteKaryawan.beranda} replace />} />
           </Route>
 
-          <Route path="*" element={<Navigate to={rute.beranda} replace />} />
+          <Route path="*" element={<RedirectBerandaPeran />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

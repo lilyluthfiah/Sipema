@@ -16,13 +16,15 @@ export default function ProtectedRoute({ children, requiredRole }) {
     return <Navigate to={rute.login} replace state={{ dari: lokasi }} />;
   }
 
-  if (requiredRole && pengguna?.peran !== requiredRole) {
-    const berandaPeran = {
-      Admin: rute.beranda,
-      Sekretaris: ruteSekretaris.beranda,
-      Karyawan: ruteKaryawan.beranda,
-    };
-    return <Navigate to={berandaPeran[pengguna?.peran] || rute.login} replace />;
+  const peranPengguna = pengguna?.peran;
+  const berandaPeran = {
+    Admin: rute.beranda,
+    Sekretaris: ruteSekretaris.beranda,
+    Karyawan: ruteKaryawan.beranda,
+  };
+
+  if (requiredRole && peranPengguna !== requiredRole) {
+    return <Navigate to={berandaPeran[peranPengguna] || rute.login} replace />;
   }
 
   return children ?? null;

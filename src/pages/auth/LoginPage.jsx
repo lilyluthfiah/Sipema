@@ -10,7 +10,6 @@ import Typography from "@mui/material/Typography";
 import { useNavigate } from "react-router-dom";
 import { sipemaTheme } from "../../theme/sipemaTheme";
 import { useAuth } from "../../auth/AuthContext";
-import { rute, ruteKaryawan, ruteSekretaris } from "../../router/rute";
 
 /* ========================================
    PENYIMPANAN "INGAT SAYA"
@@ -316,10 +315,11 @@ export default function LoginPage({ onLoginSuccess }) {
   const [password, setPassword] = useState("");
   const [ingatSaya, setIngatSaya] = useState(() => ambilUsernameTersimpan() !== "");
   const [pesan, setPesan] = useState([]);
+  const [sedangMasuk, setSedangMasuk] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
 
     const validasi = [];
@@ -330,35 +330,45 @@ export default function LoginPage({ onLoginSuccess }) {
       return;
     }
 
-
     const namaBersih = username.trim();
-    const isSekretaris =
-      namaBersih.toLowerCase() === "dewi" ||
-      namaBersih.toLowerCase().includes("sekretaris");
-    const isKaryawan =
-      namaBersih.toLowerCase().includes("karyawan") ||
-      namaBersih.toLowerCase().startsWith("budi");
-    const peran = isSekretaris
-      ? "Sekretaris"
-      : isKaryawan
-        ? "Karyawan"
-        : "Admin";
+    setSedangMasuk(true);
+    setPesan([]);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ username: namaBersih, password }),
+      });
 
-    simpanIngatSaya(namaBersih, ingatSaya);
-    login({ username: namaBersih, peran });
-    if (onLoginSuccess) onLoginSuccess();
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) {
+        const pesanGagal =
+          (payload && typeof payload.message === "string" && payload.message) ||
+          "Login gagal. Silakan coba lagi.";
+        setPesan([pesanGagal]);
+        return;
+      }
 
-    if (isSekretaris) {
-      navigate(ruteSekretaris.beranda, { replace: true });
-    } else if (isKaryawan) {
-      navigate(ruteKaryawan.beranda, { replace: true });
-    } else {
-      navigate(rute.beranda, { replace: true });
+      const user = payload?.data?.user;
+      const redirect = payload?.data?.redirect;
+      if (!user || !redirect) {
+        setPesan(["Respons server tidak valid."]);
+        return;
+      }
 
+      simpanIngatSaya(namaBersih, ingatSaya);
+      login(user);
+      if (onLoginSuccess) onLoginSuccess();
+      navigate(redirect, { replace: true });
+    } catch {
+      setPesan(["Tidak dapat terhubung ke server. Pastikan backend berjalan."]);
+    } finally {
+      setSedangMasuk(false);
     }
-
-
-
   }
 
   const gayaInput = {
@@ -669,6 +679,7 @@ export default function LoginPage({ onLoginSuccess }) {
 
               <Button
                 type="submit"
+                disabled={sedangMasuk}
                 sx={{
                   width: "100%",
                   minHeight: "54px",
@@ -695,7 +706,7 @@ export default function LoginPage({ onLoginSuccess }) {
                   },
                 }}
               >
-                Masuk
+                {sedangMasuk ? "Memproses..." : "Masuk"}
               </Button>
             </Box>
 
