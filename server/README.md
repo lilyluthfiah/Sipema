@@ -1,6 +1,6 @@
 # SIPEMA Backend
 
-Backend API untuk **SIPEMA** (Sistem Pencatatan Meeting), dibangun terpisah
+Backend API untuk **SIPEMA** (Sistem Informasi Pengelolaan Meeting dan Tindak Lanjut), dibangun terpisah
 dari frontend Vite yang sudah ada di root repository.
 
 ## Teknologi
@@ -14,7 +14,7 @@ dari frontend Vite yang sudah ada di root repository.
 ```
 server/
 ├── app/                 # App Router Next.js
-│   ├── api/             # Tempat route handler API (belum ada endpoint)
+│   ├── api/             # Route handler autentikasi dan meeting
 │   ├── layout.tsx       # Root layout minimal
 │   └── page.tsx         # Halaman info server
 ├── lib/
@@ -42,7 +42,7 @@ server/
    npm install
    ```
 
-3. Salin environment lalu isi nilai database:
+3. Salin environment lalu isi nilai database dan `SESSION_SECRET`:
 
    ```bash
    cp .env.example .env.local
@@ -58,6 +58,7 @@ server/
    | `DB_PASSWORD`         | Password database                |
    | `DB_NAME`             | Nama database SIPEMA             |
    | `DB_CONNECTION_LIMIT` | Jumlah koneksi pool (default 10) |
+   | `SESSION_SECRET`      | Secret acak panjang untuk session cookie |
 
 4. Jalankan server development:
 
@@ -76,9 +77,31 @@ server/
 | `npm run start`   | Menjalankan hasil build           |
 | `npm run typecheck` | Pengecekan tipe TypeScript      |
 
-## Catatan
+## Database meeting
 
-- Backend ini **belum** memiliki fitur Login maupun endpoint API lain.
-  Endpoint dapat ditambahkan pada `app/api/<nama>/route.ts`.
-- Koneksi database dibuka lewat connection pool di `lib/db.ts`.
-- Backend berdiri sendiri dan **tidak mengubah** kode frontend yang sudah ada.
+Setelah tabel `roles` dan `users` dari `database/schema.sql` tersedia,
+terapkan migrasi `database/meetings.sql` pada database yang sama. Migrasi ini
+membuat `meetings` dan `meeting_participants`; peserta mereferensikan akun aktif
+dengan role `Karyawan` dari tabel `users`. Migrasi tidak dijalankan otomatis.
+
+## Endpoint meeting
+
+Semua endpoint memakai session cookie SIPEMA. Frontend Vite di root meneruskan
+path `/api` ke backend lokal di port 3000.
+
+| Method | Path | Akses |
+| ------ | ---- | ----- |
+| `GET` | `/api/meetings` | Admin/Sekretaris: semua meeting; Karyawan: meeting yang diikutinya |
+| `POST` | `/api/meetings` | Admin, Sekretaris |
+| `GET` | `/api/meetings/:id` | Admin/Sekretaris; Karyawan peserta meeting |
+| `PUT` | `/api/meetings/:id` | Admin, Sekretaris |
+| `DELETE` | `/api/meetings/:id` | Admin |
+| `GET` | `/api/meetings/:id/participants` | Role yang berhak melihat meeting |
+| `GET` | `/api/employees` | Admin, Sekretaris; hanya karyawan aktif |
+
+`GET /api/meetings` menerima filter `search`, `date` (`YYYY-MM-DD`), `status`
+(`terjadwal`, `berlangsung`, `selesai`, `dibatalkan`), `month`, `year`, dan
+`type` (`offline` atau `online`).
+
+Koneksi database dibuka lewat connection pool di `lib/db.ts`. Jangan
+menambahkan kredensial ke source control.

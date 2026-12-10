@@ -1,10 +1,12 @@
+import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
 import Typography from "@mui/material/Typography";
 import { useNavigate, useParams } from "react-router-dom";
+import { ambilMeeting } from "../../api/meetingApi";
 import { WARNA } from "../../theme/sipemaTheme";
 import { animasiMasuk } from "../../theme/animasi";
-import { meetings } from "./Beranda";
 import { rute } from "../../router/rute";
 
 /* ========================================
@@ -12,19 +14,40 @@ import { rute } from "../../router/rute";
    Membuka detail satu meeting berdasarkan :id pada URL.
    ======================================== */
 
-export default function DetailMeeting({
-  kembaliPath = rute.monitoringMeeting,
-  labelKembali = "Monitoring meeting",
-  meetingsData = meetings,
-}) {
+export default function DetailMeeting() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [meeting, setMeeting] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const meeting = meetingsData.find(
-    (item) =>
-      String(item.id) === String(id) ||
-      String(item.kode || "").toLowerCase() === String(id).toLowerCase()
-  );
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    ambilMeeting(id, { signal: controller.signal })
+      .then(setMeeting)
+      .catch((requestError) => {
+        if (!controller.signal.aborted) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Detail meeting tidak dapat dimuat.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <Typography role="status" sx={{ py: 4, color: WARNA.teksRedup }}>
+        Memuat detail meeting...
+      </Typography>
+    );
+  }
 
   if (!meeting) {
     return (
@@ -46,10 +69,10 @@ export default function DetailMeeting({
           Meeting tidak ditemukan
         </Typography>
         <Typography sx={{ maxWidth: 440, mt: "12px", mb: "22px", color: "#90869e", fontSize: "12px", lineHeight: 1.8 }}>
-          Data meeting dengan ID atau kode <strong>{id}</strong> tidak tersedia.
+          {error || <>Data meeting dengan ID <strong>{id}</strong> tidak tersedia.</>}
         </Typography>
         <Button
-          onClick={() => navigate(kembaliPath)}
+          onClick={() => navigate(rute.monitoringMeeting)}
           sx={{
             px: "17px",
             py: "12px",
@@ -61,7 +84,7 @@ export default function DetailMeeting({
             "&:hover": { background: WARNA.unguHover },
           }}
         >
-          ← Kembali ke {labelKembali}
+          ← Kembali ke Monitoring meeting
         </Button>
       </Box>
     );
@@ -89,53 +112,43 @@ export default function DetailMeeting({
           {meeting.judul}
         </Typography>
         <Typography sx={{ mt: "8px", color: WARNA.teksRedup, fontSize: "13px", lineHeight: 1.6 }}>
-          {meeting.kode ? `${meeting.kode} · ` : ""}Detail meeting {meeting.id}
+          {meeting.kode} · {meeting.tanggalLengkap}
         </Typography>
       </Box>
 
-      <Box
+      <Card
         component="section"
-        sx={{
-          p: { xs: "16px 12px", md: "22px" },
-          border: `1px solid ${WARNA.garis}`,
-          borderRadius: "12px",
-          backgroundColor: "#fff",
-          boxShadow: "0 1px 3px rgba(30, 20, 48, 0.02)",
-          ...animasiMasuk("80ms"),
-        }}
+        variant="outlined"
+        sx={{ p: { xs: "16px 12px", md: "22px" }, borderColor: WARNA.garis, ...animasiMasuk("80ms") }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: "14px", mb: "18px" }}>
-          <Box
-            sx={{
-              width: 54,
-              height: 60,
-              flexShrink: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "10px",
-              background: "#f1eaff",
-              color: WARNA.ungu,
-            }}
-          >
-            <Typography sx={{ fontSize: "22px", lineHeight: 1, fontWeight: 800 }}>{meeting.tanggal}</Typography>
-            <Typography sx={{ fontSize: "10px", fontWeight: 700, letterSpacing: "0.8px" }}>{meeting.bulan}</Typography>
-          </Box>
-          <Box>
-            <Typography sx={{ m: 0, color: WARNA.teks, fontSize: "16px", fontWeight: 700 }}>{meeting.judul}</Typography>
-            <Typography sx={{ mt: "4px", color: WARNA.teksRedup, fontSize: "12px" }}>
-              {meeting.waktu} · {meeting.lokasi}
-            </Typography>
-          </Box>
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
+          {[
+            ["Tanggal", meeting.tanggalLong || meeting.tanggalLengkap],
+            ["Waktu", meeting.waktu],
+            ["Jenis", meeting.jenisMeeting === "online" ? "Online" : "Offline"],
+            [meeting.jenisMeeting === "online" ? "Link meeting" : "Lokasi", meeting.lokasi],
+            ["Status", meeting.status],
+            ["Dibuat oleh", meeting.dibuatOleh],
+          ].map(([label, value]) => (
+            <Box key={label}>
+              <Typography sx={{ color: WARNA.teksRedup, fontSize: 11 }}>{label}</Typography>
+              <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}>{value || "—"}</Typography>
+            </Box>
+          ))}
         </Box>
-
-        <Box sx={{ borderTop: `1px solid ${WARNA.garis}`, pt: "16px", mt: "16px" }}>
-          <Typography sx={{ color: WARNA.teksRedup, fontSize: "12px", lineHeight: 1.8 }}>
-            Halaman detail meeting ini menampilkan informasi lengkap meeting, agenda pembahasan, dan notulen yang terkait.
-          </Typography>
+        <Box sx={{ borderTop: `1px solid ${WARNA.garis}`, pt: 2, mt: 2 }}>
+          <Typography sx={{ mb: 0.75, color: WARNA.teksRedup, fontSize: 11 }}>Agenda</Typography>
+          {meeting.agenda.length ? meeting.agenda.map((item, index) => (
+            <Typography key={`${item}-${index}`} sx={{ mb: 0.5, color: WARNA.teks, fontSize: 13 }}>{index + 1}. {item}</Typography>
+          )) : <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>Belum ada agenda.</Typography>}
+          <Typography sx={{ mt: 2, mb: 0.75, color: WARNA.teksRedup, fontSize: 11 }}>Peserta</Typography>
+          {meeting.daftarPeserta.length ? meeting.daftarPeserta.map((name) => (
+            <Typography key={name} sx={{ mb: 0.5, color: WARNA.teks, fontSize: 13 }}>{name}</Typography>
+          )) : <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>Belum ada peserta.</Typography>}
+          <Typography sx={{ mt: 2, mb: 0.75, color: WARNA.teksRedup, fontSize: 11 }}>Catatan</Typography>
+          <Typography sx={{ color: WARNA.teks, fontSize: 13, whiteSpace: "pre-wrap" }}>{meeting.catatan || "Belum ada catatan meeting."}</Typography>
         </Box>
-      </Box>
+      </Card>
     </>
   );
 }
