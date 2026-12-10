@@ -1,15 +1,95 @@
 import { useState } from "react";
-import { ThemeProvider } from "@mui/material/styles";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import OutlinedInput from "@mui/material/OutlinedInput";
+import SvgIcon from "@mui/material/SvgIcon";
 import Typography from "@mui/material/Typography";
 import { useNavigate } from "react-router-dom";
-import { sipemaTheme } from "../../theme/sipemaTheme";
 import { useAuth } from "../../auth/AuthContext";
+
+/* ========================================
+   PALET WARNA KHUSUS HALAMAN LOGIN
+   Konsisten Navy, Putih, Abu Netral & Aksen Kuning
+   ======================================== */
+
+const WARNA_LOGIN = {
+  navyUtama: "#0B2348",
+  navyGelap: "#071B38",
+  kuningAksen: "#F5C542",
+  putih: "#FFFFFF",
+  latarKanan: "#F5F7FA",
+  teksUtama: "#14213D",
+  teksSekunder: "#7B8495",
+  borderInput: "#DCE2EB",
+};
+
+const loginTheme = createTheme({
+  palette: {
+    mode: "light",
+    primary: {
+      main: WARNA_LOGIN.navyUtama,
+      dark: WARNA_LOGIN.navyGelap,
+      light: "#1C3B6E",
+      contrastText: WARNA_LOGIN.putih,
+    },
+    background: {
+      default: WARNA_LOGIN.latarKanan,
+      paper: WARNA_LOGIN.putih,
+    },
+    text: {
+      primary: WARNA_LOGIN.teksUtama,
+      secondary: WARNA_LOGIN.teksSekunder,
+    },
+    divider: WARNA_LOGIN.borderInput,
+  },
+  typography: {
+    fontFamily: "'Inter', 'Plus Jakarta Sans', Arial, sans-serif",
+    fontSize: 13,
+    button: { textTransform: "none", fontWeight: 700 },
+  },
+  shape: { borderRadius: 10 },
+  components: {
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: { borderRadius: 10, boxShadow: "none" },
+      },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          borderRadius: 10,
+          backgroundColor: WARNA_LOGIN.putih,
+          "& .MuiOutlinedInput-notchedOutline": {
+            borderColor: WARNA_LOGIN.borderInput,
+            borderWidth: "1.2px",
+          },
+          "&:hover .MuiOutlinedInput-notchedOutline": {
+            borderColor: "#B5C0D0",
+          },
+          "&.Mui-focused": {
+            boxShadow: "0 0 0 3px rgba(11, 35, 72, 0.12)",
+          },
+          "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+            borderColor: WARNA_LOGIN.navyUtama,
+            borderWidth: "1.5px",
+          },
+        },
+      },
+    },
+  },
+});
+
+const KEUNGGULAN_SISTEM = [
+  "Jadwal & Peserta",
+  "Notulen & Arsip",
+  "Pelacakan PIC",
+];
 
 /* ========================================
    PENYIMPANAN "INGAT SAYA"
@@ -44,275 +124,335 @@ function simpanIngatSaya(username, ingat) {
 }
 
 /* ========================================
-   LOGO SIPEMA
+   IKON FORM LOGIN (MUI SvgIcon Outline Minimalis)
    ======================================== */
 
-function Logo({ light = false }) {
-  const ukuran = light ? 52 : 46;
-  const fontSize = light ? 39 : 35;
+function IkonOutline({ children, sx }) {
+  return (
+    <SvgIcon
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      sx={{
+        fontSize: "18px",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.6,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        ...sx,
+      }}
+    >
+      {children}
+    </SvgIcon>
+  );
+}
 
+function IkonUserOutline() {
+  return (
+    <IkonOutline>
+      <circle cx="12" cy="8" r="3.6" />
+      <path d="M5 19.5c0-3.2 3.1-5.3 7-5.3s7 2.1 7 5.3" />
+    </IkonOutline>
+  );
+}
+
+function IkonGembokOutline() {
+  return (
+    <IkonOutline>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+      <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+      <circle cx="12" cy="15.5" r="0.9" fill="currentColor" stroke="none" />
+    </IkonOutline>
+  );
+}
+
+function IkonMataOutline({ terbuka }) {
+  if (terbuka) {
+    return (
+      <IkonOutline>
+        <path d="M17.94 17.94A10.9 10.9 0 0 1 12 18.2c-6.2 0-9.8-6.2-9.8-6.2a18.2 18.2 0 0 1 4.4-4.8" />
+        <path d="M9.9 6.1A10.7 10.7 0 0 1 12 5.8c6.2 0 9.8 6.2 9.8 6.2a18.2 18.2 0 0 1-2.2 2.9" />
+        <path d="M14.12 14.12a2.8 2.8 0 0 1-4.24-4.24" />
+        <path d="m3 3 18 18" />
+      </IkonOutline>
+    );
+  }
+
+  return (
+    <IkonOutline>
+      <path d="M2.2 12s3.6-6.2 9.8-6.2 9.8 6.2 9.8 6.2-3.6 6.2-9.8 6.2-9.8-6.2-9.8-6.2Z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </IkonOutline>
+  );
+}
+
+function IkonKotakCheckbox({ checked = false }) {
+  return (
+    <IkonOutline sx={{ fontSize: "18px" }}>
+      <rect
+        x="3.5"
+        y="3.5"
+        width="17"
+        height="17"
+        rx="4"
+        fill={checked ? "currentColor" : "none"}
+        stroke="currentColor"
+      />
+      {checked && <path d="m8 12.2 2.6 2.6 5.4-5.6" stroke="#FFFFFF" strokeWidth="1.9" />}
+    </IkonOutline>
+  );
+}
+
+/* ========================================
+   ILUSTRASI UTAMA HALAMAN LOGIN
+   ======================================== */
+
+function IlustrasiProduktivitas() {
   return (
     <Box
       sx={{
+        width: "500%",
+        maxWidth: "650px",
+        height: "min(48vh, 390px)",
+        position: "absolute",
+        top: "auto",
+        left: "58%",
+        bottom: "76px",
+        transform: "translateX(-50%)",
+        margin: 0,
         display: "flex",
+        justifyContent: "center",
         alignItems: "center",
-        justifyContent: light ? "flex-start" : "center",
-        gap: 0,
-        color: light ? "#FFFFFF" : "#6D28D9",
-        mb: light ? "55px" : 0,
-        "@media (max-width:1000px)": { mb: light ? "40px" : 0 },
-        "@media (max-width:700px)": { mb: light ? "30px" : 0 },
+        background:
+          "radial-gradient(ellipse at 52% 72%, rgba(30, 59, 99, 0.22) 0%, rgba(18, 42, 77, 0.1) 42%, transparent 72%)",
+        zIndex: 0,
+        pointerEvents: "none",
+        "&::before": {
+          content: '""',
+          position: "absolute",
+          left: "9%",
+          bottom: "7%",
+          width: "82%",
+          height: "12%",
+          borderRadius: "50%",
+          background:
+            "radial-gradient(ellipse, rgba(1, 7, 18, 0.48) 0%, rgba(1, 7, 18, 0.2) 42%, transparent 76%)",
+          filter: "blur(14px)",
+          zIndex: 0,
+        },
+        "@media (max-width:900px)": {
+          display: "none",
+        },
       }}
     >
       <Box
-        component="svg"
-        viewBox="0 0 48 48"
+        component="img"
+        src="/images/login-laptop.png"
+        alt=""
         aria-hidden="true"
         sx={{
-          width: `${ukuran}px`,
-          height: `${ukuran}px`,
-          flex: "0 0 auto",
+          display: "block",
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          position: "relative",
+          zIndex: 1,
+          maskImage: "radial-gradient(ellipse 100% 100% at 50% 50%, #000 78%, transparent 100%)",
+          WebkitMaskImage: "radial-gradient(ellipse 100% 100% at 50% 50%, #000 78%, transparent 100%)",
+        }}
+      />
+      <Box
+        component="svg"
+        viewBox="0 0 460 300"
+        aria-hidden="true"
+        sx={{
+          display: "none",
+          width: "100%",
+          height: "auto",
           overflow: "visible",
-          color: light ? "#A78BFA" : undefined,
-          filter: "drop-shadow(0 2px 3px rgba(109, 40, 217, 0.18))",
+          filter: "drop-shadow(0 26px 40px rgba(3, 10, 26, 0.55))",
         }}
       >
         <defs>
-          <linearGradient id={light ? "logoGradientLight" : "logoGradient"} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#A78BFA" />
-            <stop offset="100%" stopColor="#6D28D9" />
+          <radialGradient id="cahayaLatar" cx="50%" cy="55%" r="50%">
+            <stop offset="0%" stopColor="#1E4D92" stopOpacity="0.48" />
+            <stop offset="65%" stopColor="#0E2C59" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#071B38" stopOpacity="0" />
+          </radialGradient>
+
+          <linearGradient id="bukuSampul" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#1B3F77" />
+            <stop offset="55%" stopColor="#112C57" />
+            <stop offset="100%" stopColor="#0A1E3E" />
+          </linearGradient>
+
+          <linearGradient id="bukuHalaman" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#F1F5F9" />
+            <stop offset="100%" stopColor="#CBD5E1" />
+          </linearGradient>
+
+          <linearGradient id="tabletLayar" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#16386B" />
+            <stop offset="50%" stopColor="#0F2850" />
+            <stop offset="100%" stopColor="#091B38" />
+          </linearGradient>
+
+          <linearGradient id="tabletBelakang" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#0C2245" />
+            <stop offset="100%" stopColor="#051329" />
+          </linearGradient>
+
+          <linearGradient id="aksenEmas" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FDE073" />
+            <stop offset="55%" stopColor="#F5C542" />
+            <stop offset="100%" stopColor="#C9961A" />
+          </linearGradient>
+
+          <linearGradient id="penaBadan" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#1E4682" />
+            <stop offset="50%" stopColor="#0F2952" />
+            <stop offset="100%" stopColor="#081834" />
           </linearGradient>
         </defs>
+
+        {/* Cahaya lembut di belakang ilustrasi */}
+        <ellipse cx="230" cy="175" rx="195" ry="105" fill="url(#cahayaLatar)" />
+
+        {/* Bayangan meja di bawah buku & pena */}
         <path
-          d="M32 7H22C14 7 10 12 10 18C10 22 12 25 17 28L27 33C30 35 29 38 25 40L16 44C12 46 8 43 10 39L12 35L20 31L15 28C9 25 6 21 6 16C6 8 12 3 22 3H32C37 3 39 7 36 11L33 15L25 19C21 21 22 24 26 26L32 29C38 32 40 36 37 41C34 46 28 48 20 48H16L25 43C32 40 34 36 29 33L19 28C13 25 10 22 10 18C10 12 14 7 22 7Z"
-          fill={`url(#${light ? "logoGradientLight" : "logoGradient"})`}
-          transform="translate(2 -1) scale(.92)"
+          d="M66 205 L235 128 L412 204 L240 278 Z"
+          fill="#041024"
+          opacity="0.62"
         />
-      </Box>
-      {/* Huruf "S" diwakili simbol SVG, wordmark menampilkan "ipema" */}
-      <Box
-        component="span"
-        sx={{
-          display: "inline",
-          marginLeft: "-10px",
-          fontSize: `${fontSize}px`,
-          fontWeight: 800,
-          letterSpacing: "-1.5px",
-        }}
-      >
-        ipema
-      </Box>
-    </Box>
-  );
-}
 
-/* ========================================
-   IKON INPUT
-   ======================================== */
-
-const gayaIkon = {
-  width: "21px",
-  height: "21px",
-  flex: "0 0 auto",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.8,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-};
-
-function IkonUser() {
-  return (
-    <Box component="svg" viewBox="0 0 24 24" aria-hidden="true" sx={gayaIkon}>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-    </Box>
-  );
-}
-
-function IkonKunci() {
-  return (
-    <Box component="svg" viewBox="0 0 24 24" aria-hidden="true" sx={gayaIkon}>
-      <rect x="4" y="10" width="16" height="11" rx="2" />
-      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-      <path d="M12 14v3" />
-    </Box>
-  );
-}
-
-/* ========================================
-   ILUSTRASI KALENDER (khas panel kiri)
-   ======================================== */
-
-function CalendarIllustration() {
-  return (
-    <Box
-      sx={{
-        position: "relative",
-        height: "270px",
-        maxWidth: "480px",
-        margin: "28px auto 0",
-        "@media (min-width:1500px)": { height: "310px" },
-        "@media (max-width:1000px)": {
-          transform: "scale(0.9)",
-          transformOrigin: "top center",
-          marginBottom: "-25px",
-        },
-        "@media (max-width:700px)": {
-          height: "210px",
-          maxWidth: "400px",
-          marginTop: "12px",
-          transform: "scale(0.85)",
-          transformOrigin: "top center",
-          marginBottom: "-25px",
-        },
-      }}
-    >
-      <Box
-        sx={{
-          position: "absolute",
-          width: "78%",
-          height: "75%",
-          left: "10%",
-          top: "15%",
-          borderRadius: "50%",
-          background: "rgba(109, 40, 217, 0.18)",
-          filter: "blur(22px)",
-        }}
-      />
-
-      <Box
-        sx={{
-          position: "absolute",
-          top: "35px",
-          left: "12%",
-          width: "43%",
-          height: "165px",
-          padding: "13px",
-          borderRadius: "15px",
-          background: "linear-gradient(145deg, #FFFFFF, #D9C9FF)",
-          boxShadow: "0 18px 35px #10072480",
-          transform: "rotate(-9deg)",
-        }}
-      >
-        <Box sx={{ height: "25px", borderBottom: "2px solid #C4B5FD", display: "flex", justifyContent: "space-around" }}>
-          {[0, 1, 2, 3].map((i) => (
-            <Box
-              key={i}
-              component="i"
-              sx={{ height: "18px", width: "7px", borderRadius: "5px", background: "#6D28D9", marginTop: "-14px" }}
-            />
-          ))}
-        </Box>
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "7px", paddingTop: "12px" }}>
-          {Array.from({ length: 16 }, (_, i) => (
-            <Box
-              key={i}
-              component="span"
-              sx={{
-                height: "19px",
-                borderRadius: "5px",
-                background: i === 9 ? "#6D28D9" : "#D9CCFA",
-                color: "white",
-                textAlign: "center",
-                fontSize: "13px",
-                fontWeight: 800,
-              }}
-            >
-              {i === 9 ? "✓" : ""}
-            </Box>
-          ))}
-        </Box>
-      </Box>
-
-      <Box
-        sx={{
-          position: "absolute",
-          top: "43px",
-          right: "8%",
-          width: "27%",
-          padding: "15px",
-          borderRadius: "12px",
-          background: "linear-gradient(135deg, #7C3AED, #5521A8)",
-          transform: "rotate(-6deg)",
-          boxShadow: "0 12px 25px #10072450",
-        }}
-      >
-        <Box component="span" sx={{ display: "block", height: "5px", margin: "4px 0", borderRadius: "5px", background: "#C4B5FD" }} />
-        <Box component="span" sx={{ display: "block", height: "5px", margin: "4px 0", borderRadius: "5px", background: "#C4B5FD" }} />
-        <Box
-          component="span"
-          sx={{ display: "block", height: "5px", margin: "4px 0", borderRadius: "5px", background: "#C4B5FD", width: "55%" }}
+        {/* BUKU CATATAN (Notebook) */}
+        {/* Alas bawah sampul */}
+        <path
+          d="M72 195 L232 121 L392 189 C398 192 398 200 392 203 L236 271 C230 274 222 274 216 271 L72 209 C66 206 66 198 72 195 Z"
+          fill="#06152E"
         />
-      </Box>
 
-      <Box
-        sx={{
-          position: "absolute",
-          bottom: "5px",
-          left: "37%",
-          width: "42%",
-          padding: "17px",
-          borderRadius: "14px",
-          background: "linear-gradient(140deg, white, #E4D8FF)",
-          boxShadow: "0 15px 35px #10072470",
-          transform: "rotate(-5deg)",
-        }}
-      >
-        <Box sx={{ width: "60%", height: "7px", borderRadius: "5px", background: "#A78BFA", marginBottom: "12px" }} />
-        <Box sx={{ display: "flex", alignItems: "center", gap: "9px", margin: "10px 0" }}>
-          <Box component="b" sx={{ color: "#6D28D9", fontSize: "23px" }}>
-            ✓
-          </Box>
-          <Box component="span" sx={{ height: "6px", width: "75%", borderRadius: "5px", background: "#D1C4F5" }} />
-        </Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: "9px", margin: "10px 0" }}>
-          <Box component="b" sx={{ color: "#6D28D9", fontSize: "23px" }}>
-            ✓
-          </Box>
-          <Box component="span" sx={{ height: "6px", width: "75%", borderRadius: "5px", background: "#D1C4F5" }} />
-        </Box>
-      </Box>
+        {/* Tumpukan kertas putih di sisi kanan-bawah buku */}
+        <path
+          d="M234 256 L386 190 L386 200 L234 267 Z"
+          fill="url(#bukuHalaman)"
+        />
+        <path
+          d="M76 198 L234 256 L234 267 L76 207 Z"
+          fill="#94A3B8"
+          opacity="0.65"
+        />
+        <line x1="238" y1="260" x2="384" y2="195" stroke="#94A3B8" strokeWidth="0.8" opacity="0.6" />
 
-      <Box
-        sx={{
-          position: "absolute",
-          bottom: "8px",
-          right: "3%",
-          width: "22%",
-          height: "68px",
-          borderRadius: "13px",
-          background: "#6D28D9",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: "8px",
-          boxShadow: "0 12px 24px #10072450",
-          transform: "rotate(-8deg)",
-        }}
-      >
-        <Box component="span" sx={{ position: "absolute", top: "13px", left: "20%", width: "13px", height: "13px", borderRadius: "50%", background: "#D9CCFA" }} />
-        <Box component="span" sx={{ position: "absolute", top: "13px", left: "44%", width: "13px", height: "13px", borderRadius: "50%", background: "#D9CCFA" }} />
-        <Box component="span" sx={{ position: "absolute", top: "13px", left: "68%", width: "13px", height: "13px", borderRadius: "50%", background: "#D9CCFA" }} />
-        <Box component="div" sx={{ marginTop: "25px", width: "19px", height: "15px", borderRadius: "12px 12px 4px 4px", background: "#D9CCFA" }} />
-        <Box component="div" sx={{ marginTop: "25px", width: "19px", height: "15px", borderRadius: "12px 12px 4px 4px", background: "#D9CCFA" }} />
-        <Box component="div" sx={{ marginTop: "25px", width: "19px", height: "15px", borderRadius: "12px 12px 4px 4px", background: "#D9CCFA" }} />
-      </Box>
+        {/* Sampul atas buku */}
+        <path
+          d="M72 187 L230 115 C235 113 241 113 246 115 L391 178 C397 181 397 188 391 191 L236 258 C230 261 222 261 216 258 L72 197 C66 194 66 190 72 187 Z"
+          fill="url(#bukuSampul)"
+          stroke="#265193"
+          strokeWidth="1.2"
+        />
 
-      <Box sx={{ position: "absolute", top: "8px", left: "65%", color: "#A78BFA", fontSize: "34px", transform: "rotate(-20deg)" }}>
-        ➤
+        {/* Garis jahitan tepi buku */}
+        <path
+          d="M84 190 L232 122 L380 185 L232 250 Z"
+          fill="none"
+          stroke="#315E9E"
+          strokeWidth="1"
+          strokeDasharray="4 4"
+          opacity="0.55"
+        />
+
+        {/* TABLET / STAND DUDUKAN */}
+        {/* Sisi penopang belakang tablet (membentuk sudut A-frame) */}
+        <path
+          d="M174 34 L296 81 L322 188 L224 218 Z"
+          fill="url(#tabletBelakang)"
+          stroke="#193B70"
+          strokeWidth="1.2"
+        />
+
+        {/* Celah dalam stand tablet */}
+        <path
+          d="M238 112 L292 86 L313 177 L240 202 Z"
+          fill="#040F22"
+        />
+
+        {/* Bayangan tablet di atas sampul buku */}
+        <path
+          d="M112 178 L226 225 L318 186 L210 145 Z"
+          fill="#051329"
+          opacity="0.65"
+        />
+
+        {/* Frame luar tablet */}
+        <path
+          d="M170 36 C171 30 177 27 183 29 L293 74 C298 76 301 82 299 88 L266 208 C264 214 258 217 252 215 L127 166 C121 164 118 158 120 152 Z"
+          fill="#0E2850"
+          stroke="#2A579C"
+          strokeWidth="1.4"
+        />
+
+        {/* Permukaan layar tablet */}
+        <path
+          d="M176 42 C177 38 181 36 185 38 L285 78 C289 80 291 84 290 88 L259 200 C258 204 254 206 250 204 L135 160 C131 158 129 154 130 150 Z"
+          fill="url(#tabletLayar)"
+          stroke="#1F4782"
+          strokeWidth="1"
+        />
+
+        {/* Engsel aksen emas di bagian atas tablet */}
+        <path
+          d="M173 34 L186 29 L295 74 L286 79 Z"
+          fill="url(#aksenEmas)"
+          opacity="0.92"
+        />
+        <circle cx="293" cy="79" r="3" fill="#FDE073" />
+
+        {/* Layar tablet dibiarkan polos seperti ilustrasi referensi */}
+        {/* PENA EKSEKUTIF NAVY & EMAS */}
+        <g transform="translate(302, 232) rotate(-29)">
+          {/* Bayangan pena */}
+          <ellipse cx="42" cy="16" rx="58" ry="6" fill="#030D1F" opacity="0.55" />
+
+          {/* Ujung runcing pena (nib emas) */}
+          <path d="M-24 6 L-6 1.5 L-6 10.5 Z" fill="url(#aksenEmas)" />
+          <circle cx="-23" cy="6" r="1.4" fill="#FDE073" />
+
+          {/* Leher pena */}
+          <rect x="-6" y="1.5" width="14" height="9" rx="1.5" fill="#0B1F3F" />
+
+          {/* Cincin tengah emas */}
+          <rect x="8" y="1" width="4" height="10" rx="1" fill="url(#aksenEmas)" />
+
+          {/* Badan utama pena */}
+          <rect x="12" y="1" width="76" height="10" rx="5" fill="url(#penaBadan)" stroke="#2A5699" strokeWidth="0.8" />
+
+          {/* Kilap cahaya pada badan pena */}
+          <line x1="16" y1="3.5" x2="82" y2="3.5" stroke="#5382C7" strokeWidth="1.2" strokeLinecap="round" opacity="0.5" />
+
+          {/* Cincin tutup & ujung belakang emas */}
+          <rect x="44" y="0.8" width="3.5" height="10.4" fill="url(#aksenEmas)" />
+          <rect x="84" y="1.4" width="6" height="9.2" rx="3" fill="url(#aksenEmas)" />
+
+          {/* Klip emas pena */}
+          <path
+            d="M48 2 L79 2 C81 2 82 3.2 80 3.8 L51 3.8 Z"
+            fill="url(#aksenEmas)"
+          />
+        </g>
       </Box>
     </Box>
   );
 }
 
 /* ========================================
-   HALAMAN LOGIN
+   HALAMAN LOGIN SIPEMA
    ======================================== */
 
 export default function LoginPage({ onLoginSuccess }) {
   const [username, setUsername] = useState(() => ambilUsernameTersimpan());
   const [password, setPassword] = useState("");
+  const [tampilPassword, setTampilPassword] = useState(false);
   const [ingatSaya, setIngatSaya] = useState(() => ambilUsernameTersimpan() !== "");
   const [pesan, setPesan] = useState([]);
   const [sedangMasuk, setSedangMasuk] = useState(false);
@@ -371,57 +511,306 @@ export default function LoginPage({ onLoginSuccess }) {
     }
   }
 
+  const gayaLabel = {
+    display: "block",
+    margin: "0 0 8px",
+    color: WARNA_LOGIN.teksUtama,
+    fontSize: "13.5px",
+    fontWeight: 600,
+    lineHeight: 1.4,
+    letterSpacing: "normal",
+  };
+
   const gayaInput = {
-    height: "53px",
+    height: "48px",
     alignItems: "center",
-    gap: "12px",
-    px: "15px",
-    mb: "25px",
-    borderRadius: "11px",
-    backgroundColor: "#FFFFFF",
-    color: "#7253BF",
-    transition: "border-color 0.2s, box-shadow 0.2s",
-    "& .MuiOutlinedInput-notchedOutline": { borderColor: "#D8CCFF", borderWidth: "1.5px" },
-    "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#D8CCFF" },
-    "&.Mui-focused": { boxShadow: "0 0 0 3px #EDE9FE" },
-    "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#6D28D9", borderWidth: "1.5px" },
+    gap: "10px",
+    px: "14px",
+    mb: "18px",
+    borderRadius: "10px",
+    backgroundColor: WARNA_LOGIN.putih,
+    color: WARNA_LOGIN.teksUtama,
+    transition: "border-color 0.2s ease, box-shadow 0.2s ease",
+    "& .MuiOutlinedInput-notchedOutline": {
+      borderColor: WARNA_LOGIN.borderInput,
+      borderWidth: "1.2px",
+    },
+    "&:hover .MuiOutlinedInput-notchedOutline": {
+      borderColor: "#B5C0D0",
+    },
+    "&.Mui-focused": {
+      boxShadow: "0 0 0 3px rgba(11, 35, 72, 0.12)",
+    },
+    "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+      borderColor: WARNA_LOGIN.navyUtama,
+      borderWidth: "1.5px",
+    },
     "& .MuiInputBase-input": {
       fontSize: "14px",
       fontFamily: "inherit",
       lineHeight: "normal",
       letterSpacing: "normal",
-      color: "#1E1430",
-      padding: "1px 2px",
+      color: WARNA_LOGIN.teksUtama,
+      padding: "0",
       minWidth: 0,
-      "&::placeholder": { color: "#9286BB", opacity: 1 },
+      "&::placeholder": {
+        color: WARNA_LOGIN.teksSekunder,
+        opacity: 1,
+      },
     },
-    "& .MuiInputAdornment-root": { margin: "0", color: "#7253BF" },
-  };
-
-  const gayaLabel = {
-    display: "block",
-    margin: "0 0 10px",
-    color: "#26164C",
-    fontSize: "14px",
-    fontWeight: 700,
-    lineHeight: "normal",
-    letterSpacing: "normal",
+    "& .MuiInputAdornment-root": {
+      margin: 0,
+      color: WARNA_LOGIN.navyUtama,
+      transition: "color 0.2s ease",
+    },
   };
 
   return (
-    <ThemeProvider theme={sipemaTheme}>
+    <ThemeProvider theme={loginTheme}>
       <Box
         component="main"
         sx={{
           minHeight: "100vh",
           width: "100%",
+          overflowX: "hidden",
           display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          background: "#EDE9FE",
-          "@media (max-width:1000px)": { gridTemplateColumns: "0.9fr 1.1fr" },
-          "@media (max-width:700px)": { gridTemplateColumns: "1fr" },
+          gridTemplateColumns: "1.08fr 0.92fr",
+          backgroundColor: WARNA_LOGIN.latarKanan,
+          fontFamily: "'Inter', 'Plus Jakarta Sans', Arial, sans-serif",
+          "@media (max-width:1080px)": {
+            gridTemplateColumns: "1fr 1fr",
+          },
+          "@media (max-width:900px)": {
+            gridTemplateColumns: "1fr",
+          },
         }}
       >
+        {/* ========================================
+            BAGIAN KIRI – BRANDING SIPEMA
+            ======================================== */}
+        <Box
+          component="section"
+          sx={{
+            minHeight: "100vh",
+            position: "relative",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            padding: "42px clamp(32px, 5vw, 72px) 38px",
+            color: WARNA_LOGIN.putih,
+            background: `radial-gradient(ellipse at 65% 60%, rgba(26, 70, 134, 0.28) 0%, transparent 58%), linear-gradient(155deg, ${WARNA_LOGIN.navyUtama} 0%, ${WARNA_LOGIN.navyGelap} 100%)`,
+            "@media (max-width:1080px)": {
+              padding: "36px 32px",
+            },
+            "@media (max-width:900px)": {
+              minHeight: "auto",
+              padding: "28px 24px 26px",
+              gap: "18px",
+            },
+          }}
+        >
+          {/* Dekorasi geometris sudut kanan atas */}
+          <Box
+            component="svg"
+            viewBox="0 0 180 180"
+            aria-hidden="true"
+            sx={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              width: "155px",
+              height: "155px",
+              pointerEvents: "none",
+              zIndex: 0,
+              "@media (max-width:900px)": {
+                width: "105px",
+                height: "105px",
+              },
+            }}
+          >
+            <polygon points="88,0 180,0 180,92 126,92" fill="#16396E" opacity="0.7" />
+            <polygon points="125,0 180,0 180,82 104,82" fill={WARNA_LOGIN.kuningAksen} />
+            <polygon
+              points="102,82 138,82 124,104 88,104"
+              fill="none"
+              stroke={WARNA_LOGIN.kuningAksen}
+              strokeWidth="1.6"
+              opacity="0.85"
+            />
+          </Box>
+
+          {/* Dekorasi geometris sudut kiri bawah */}
+          <Box
+            component="svg"
+            viewBox="0 0 190 190"
+            aria-hidden="true"
+            sx={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              width: "165px",
+              height: "165px",
+              pointerEvents: "none",
+              zIndex: 0,
+              "@media (max-width:900px)": {
+                width: "96px",
+                height: "96px",
+                opacity: 0.7,
+              },
+            }}
+          >
+            <polygon points="0,84 106,190 58,190 0,132" fill={WARNA_LOGIN.kuningAksen} />
+            <polygon points="0,148 42,190 0,190" fill="#133365" />
+            <polyline
+              points="0,56 134,190"
+              fill="none"
+              stroke={WARNA_LOGIN.kuningAksen}
+              strokeWidth="1.6"
+              opacity="0.85"
+            />
+          </Box>
+
+          {/* Identitas sistem (hanya teks Sipema, tanpa logo S atau ikon lain) */}
+          <Box sx={{ position: "relative", zIndex: 1 }}>
+            <Typography
+              component="span"
+              sx={{
+                display: "inline-block",
+                color: WARNA_LOGIN.putih,
+                fontSize: "27px",
+                fontWeight: 800,
+                letterSpacing: "-0.7px",
+                lineHeight: 1.2,
+                "@media (max-width:900px)": {
+                  fontSize: "23px",
+                },
+              }}
+            >
+              
+            </Typography>
+          </Box>
+
+          {/* Konten utama & ilustrasi tengah-bawah */}
+          <Box
+            sx={{
+              position: "relative",
+              zIndex: 1,
+              width: "100%",
+              maxWidth: "820px",
+              margin: "auto 0",
+              top: "-120px",
+              py: "20px",
+              "@media (max-width:1080px)": {
+                maxWidth: "540px",
+              },
+              "@media (max-width:900px)": {
+                py: 0,
+              },
+            }}
+          >
+            <Typography
+              component="h1"
+              sx={{
+                position: "relative",
+                zIndex: 1,
+                color: WARNA_LOGIN.putih,
+                fontSize: "clamp(28px, 3vw, 42px)",
+                fontWeight: 800,
+                lineHeight: 1.18,
+                letterSpacing: "-0.9px",
+                margin: "0 0 16px",
+                "@media (max-width:900px)": {
+                  fontSize: "24px",
+                  marginBottom: "10px",
+                },
+              }}
+            >
+              Kelola Meeting,
+              <br />
+              Dokumentasi, dan
+              <br />
+              Tindak Lanjut
+            </Typography>
+
+            <Typography
+              component="p"
+              sx={{
+                position: "relative",
+                zIndex: 1,
+                maxWidth: "560px",
+                color: "rgba(255, 255, 255, 0.78)",
+                fontSize: "14.5px",
+                fontWeight: 100,
+                lineHeight: 1.72,
+                letterSpacing: "normal",
+                margin: 0,
+                "@media (max-width:900px)": {
+                  fontSize: "13.5px",
+                  lineHeight: 1.6,
+                },
+              }}
+            >
+              Sipema membantu Anda mengelola jadwal meeting, mencatat hasil, dan memantau tindak lanjut dalam satu sistem
+              yang terintegrasi.
+            </Typography>
+
+          </Box>
+
+          <IlustrasiProduktivitas />
+
+          {/* Poin keunggulan horizontal di bagian bawah */}
+          <Box
+            component="ul"
+            sx={{
+              position: "relative",
+              zIndex: 1,
+              listStyle: "none",
+              margin: 0,
+              left: "30px",
+              padding: 0,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "12px 28px",
+              "@media (max-width:900px)": {
+                gap: "8px 18px",
+              },
+            }}
+          >
+            {KEUNGGULAN_SISTEM.map((poin) => (
+              <Box
+                key={poin}
+                component="li"
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  color: "rgba(255, 255, 255, 0.9)",
+                  fontSize: "12.5px",
+                  fontWeight: 500,
+                  letterSpacing: "normal",
+                }}
+              >
+                <Box
+                  component="span"
+                  sx={{
+                    width: "7px",
+                    height: "7px",
+                    borderRadius: "50%",
+                    backgroundColor: WARNA_LOGIN.kuningAksen,
+                    flexShrink: 0,
+                  }}
+                />
+                {poin}
+              </Box>
+            ))}
+          </Box>
+        </Box>
+
+        {/* ========================================
+            BAGIAN KANAN – FORM LOGIN
+            ======================================== */}
         <Box
           component="section"
           sx={{
@@ -431,173 +820,119 @@ export default function LoginPage({ onLoginSuccess }) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: "55px clamp(35px, 7vw, 110px)",
-            color: "white",
-            background:
-              "radial-gradient(ellipse at 100% 0%, #35176F 0%, transparent 48%), linear-gradient(145deg, #1E1430, #190D35)",
-            "@media (max-width:1000px)": { padding: "40px 35px" },
-            "@media (max-width:700px)": { minHeight: "auto", padding: "35px 28px 15px" },
+            padding: "40px clamp(20px, 4vw, 56px)",
+            backgroundColor: WARNA_LOGIN.latarKanan,
+            "@media (max-width:900px)": {
+              minHeight: "auto",
+              padding: "32px 18px 44px",
+            },
           }}
         >
+          {/* Aksen lingkaran halus bernuansa netral & aksen kuning kecil di area luar card */}
           <Box
+            aria-hidden="true"
             sx={{
               position: "absolute",
+              top: "10%",
+              right: "8%",
+              width: "76px",
+              height: "76px",
               borderRadius: "50%",
+              border: `1.5px solid ${WARNA_LOGIN.borderInput}`,
               pointerEvents: "none",
-              width: "190px",
-              height: "190px",
-              top: "-105px",
-              left: "-85px",
-              background: "#6D28D9",
-              opacity: 0.7,
             }}
           />
           <Box
+            aria-hidden="true"
             sx={{
               position: "absolute",
+              bottom: "8%",
+              right: "7%",
+              width: "36px",
+              height: "36px",
               borderRadius: "50%",
+              border: "1.5px solid rgba(245, 197, 66, 0.55)",
+              backgroundColor: "rgba(245, 197, 66, 0.14)",
               pointerEvents: "none",
-              width: "300px",
-              height: "300px",
-              bottom: "-220px",
-              left: "-150px",
-              border: "2px solid #6D28D9",
-              boxShadow: "0 0 0 35px rgba(109, 40, 217, 0.13)",
             }}
           />
 
-          <Box sx={{ position: "relative", zIndex: 1, width: "100%", maxWidth: "560px" }}>
-            <Logo light />
-
-            <Box>
+          {/* Card Form Login */}
+          <Box
+            sx={{
+              width: "100%",
+              maxWidth: "460px",
+              position: "relative",
+              zIndex: 1,
+              backgroundColor: WARNA_LOGIN.putih,
+              borderRadius: "24px",
+              border: `1px solid ${WARNA_LOGIN.borderInput}`,
+              boxShadow: "0 20px 55px rgba(11, 35, 72, 0.08)",
+              padding: "40px 38px 36px",
+              "@media (max-width:600px)": {
+                padding: "30px 22px 28px",
+                borderRadius: "20px",
+              },
+            }}
+          >
+            {/* Header Card: hanya teks "Sipema" + deskripsi sistem */}
+            <Box component="header" sx={{ textAlign: "center" }}>
               <Typography
-                component="h1"
+                component="span"
                 sx={{
-                  color: "inherit",
-                  fontSize: "clamp(29px, 3vw, 40px)",
-                  lineHeight: 1.28,
-                  letterSpacing: "-1.3px",
-                  margin: "0 0 18px",
+                  display: "block",
+                  color: WARNA_LOGIN.navyUtama,
+                  fontSize: "32px",
                   fontWeight: 800,
-                  "@media (max-width:700px)": { fontSize: "29px" },
+                  letterSpacing: "-0.8px",
+                  lineHeight: 1.2,
+                  marginBottom: "8px",
                 }}
               >
-                Kelola Meeting,
-                <br />
-                Dokumentasi, dan
-                <br />
-                <Box component="span" sx={{ color: "#A78BFA" }}>
-                  Tindak Lanjut
-                </Box>
+                Sipema
               </Typography>
               <Typography
                 component="p"
                 sx={{
-                  maxWidth: "480px",
-                  fontSize: "15px",
-                  lineHeight: 1.9,
-                  letterSpacing: "normal",
+                  color: WARNA_LOGIN.teksSekunder,
+                  fontSize: "13px",
                   fontWeight: 400,
-                  color: "#D8CCFF",
+                  lineHeight: 1.6,
+                  letterSpacing: "normal",
                   margin: 0,
-                  "@media (max-width:700px)": { fontSize: "14px" },
                 }}
               >
-                Sipema membantu Anda mengelola jadwal meeting, mencatat hasil, dan memantau tindak lanjut dalam satu sistem yang
-                terintegrasi.
-              </Typography>
-            </Box>
-
-            <CalendarIllustration />
-          </Box>
-        </Box>
-
-        <Box
-          component="section"
-          sx={{
-            minHeight: "100vh",
-            position: "relative",
-            overflow: "hidden",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "45px clamp(24px, 5vw, 80px)",
-            background: "radial-gradient(ellipse at 50% 50%, #F9F7FF 0%, transparent 72%), #EDE9FE",
-            "@media (max-width:1000px)": { padding: "30px 24px" },
-            "@media (max-width:700px)": { minHeight: "auto", padding: "25px 18px 40px" },
-          }}
-        >
-          <Box
-            sx={{
-              position: "absolute",
-              border: "2px solid #D5C5FF",
-              borderRadius: "50%",
-              pointerEvents: "none",
-              width: "90px",
-              height: "90px",
-              top: "8%",
-              right: "8%",
-            }}
-          />
-          <Box
-            sx={{
-              position: "absolute",
-              border: "2px solid #D5C5FF",
-              borderRadius: "50%",
-              pointerEvents: "none",
-              width: "38px",
-              height: "38px",
-              bottom: "7%",
-              right: "6%",
-              background: "rgba(167, 139, 250, 0.12)",
-            }}
-          />
-
-          <Box
-            sx={{
-              width: "100%",
-              maxWidth: "560px",
-              position: "relative",
-              zIndex: 1,
-              padding: "38px clamp(28px, 4vw, 55px)",
-              border: "1px solid rgba(255, 255, 255, 0.9)",
-              borderRadius: "26px",
-              background: "rgba(255, 255, 255, 0.94)",
-              boxShadow: "0 22px 65px rgba(74, 36, 140, 0.12)",
-              "@media (min-width:1500px)": { maxWidth: "600px", padding: "48px 58px" },
-              "@media (max-width:1000px)": { padding: "32px 28px" },
-              "@media (max-width:700px)": { maxWidth: "480px", padding: "30px 24px", borderRadius: "20px" },
-            }}
-          >
-            <Box component="header" sx={{ textAlign: "center" }}>
-              <Logo />
-              <Typography component="p" sx={{ color: "#8276B4", fontSize: "13px", lineHeight: 1.7, letterSpacing: "normal", fontWeight: 400, margin: "8px 0 25px" }}>
                 Sistem Informasi Pengelolaan Meeting
                 <br />
                 dan Tindak Lanjut
               </Typography>
             </Box>
 
-            <Box sx={{ height: "1px", background: "#DDD3FF", marginBottom: "28px" }} />
+            {/* Garis horizontal pemisah */}
+            <Box
+              sx={{
+                height: "1px",
+                width: "100%",
+                backgroundColor: WARNA_LOGIN.borderInput,
+                my: "24px",
+              }}
+            />
 
-            <Box sx={{ width: "100%", textAlign: "center", marginBottom: "28px" }}>
-              <Typography
-                component="h2"
-                sx={{
-                  width: "100%",
-                  margin: 0,
-                  color: "#26164C",
-                  fontSize: "27px",
-                  fontWeight: 700,
-                  lineHeight: "normal",
-                  letterSpacing: "-0.7px",
-                  textAlign: "center",
-                  "@media (max-width:700px)": { fontSize: "28px" },
-                }}
-              >
-                Selamat Datang!
-              </Typography>
-            </Box>
+            {/* Judul Form */}
+            <Typography
+              component="h2"
+              sx={{
+                margin: "0 0 24px",
+                color: WARNA_LOGIN.navyUtama,
+                fontSize: "24px",
+                fontWeight: 700,
+                lineHeight: 1.25,
+                letterSpacing: "-0.4px",
+                textAlign: "center",
+              }}
+            >
+              Selamat Datang!
+            </Typography>
 
             <Box component="form" noValidate onSubmit={handleLogin} sx={{ display: "flex", flexDirection: "column" }}>
               <Typography component="label" htmlFor="username" sx={gayaLabel}>
@@ -618,7 +953,7 @@ export default function LoginPage({ onLoginSuccess }) {
                 fullWidth
                 startAdornment={
                   <InputAdornment position="start">
-                    <IkonUser />
+                    <IkonUserOutline />
                   </InputAdornment>
                 }
                 sx={gayaInput}
@@ -630,7 +965,7 @@ export default function LoginPage({ onLoginSuccess }) {
               <OutlinedInput
                 id="password"
                 name="password"
-                type="password"
+                type={tampilPassword ? "text" : "password"}
                 placeholder="Masukkan password"
                 autoComplete="current-password"
                 value={password}
@@ -642,10 +977,30 @@ export default function LoginPage({ onLoginSuccess }) {
                 fullWidth
                 startAdornment={
                   <InputAdornment position="start">
-                    <IkonKunci />
+                    <IkonGembokOutline />
                   </InputAdornment>
                 }
-                sx={gayaInput}
+                endAdornment={
+                  <InputAdornment position="end">
+                    <IconButton
+                      type="button"
+                      onClick={() => setTampilPassword((prev) => !prev)}
+                      edge="end"
+                      size="small"
+                      aria-label={tampilPassword ? "Sembunyikan password" : "Tampilkan password"}
+                      sx={{
+                        color: WARNA_LOGIN.navyUtama,
+                        "&:hover": {
+                          color: WARNA_LOGIN.navyGelap,
+                          backgroundColor: "transparent",
+                        },
+                      }}
+                    >
+                      <IkonMataOutline terbuka={tampilPassword} />
+                    </IconButton>
+                  </InputAdornment>
+                }
+                sx={{ ...gayaInput, mb: "14px" }}
               />
 
               <FormControlLabel
@@ -656,22 +1011,29 @@ export default function LoginPage({ onLoginSuccess }) {
                       setIngatSaya(e.target.checked);
                       setPesan([]);
                     }}
+                    icon={<IkonKotakCheckbox />}
+                    checkedIcon={<IkonKotakCheckbox checked />}
                     size="small"
                     sx={{
-                      color: "#B7A6E8",
-                      "&.Mui-checked": { color: "#6D28D9" },
-                      "& .MuiSvgIcon-root": { fontSize: "20px" },
+                      color: WARNA_LOGIN.teksSekunder,
+                      padding: "4px 8px 4px 4px",
+                      "&.Mui-checked": {
+                        color: WARNA_LOGIN.navyUtama,
+                      },
+                      "& .MuiSvgIcon-root": {
+                        fontSize: "18px",
+                      },
                     }}
                   />
                 }
                 label="Ingat Saya"
                 sx={{
                   alignSelf: "flex-start",
-                  margin: "-14px 0 22px",
+                  margin: "0 0 22px -4px",
                   "& .MuiFormControlLabel-label": {
-                    color: "#7253BF",
+                    color: WARNA_LOGIN.teksUtama,
                     fontSize: "13px",
-                    fontWeight: 600,
+                    fontWeight: 500,
                     letterSpacing: "normal",
                   },
                 }}
@@ -680,29 +1042,26 @@ export default function LoginPage({ onLoginSuccess }) {
               <Button
                 type="submit"
                 disabled={sedangMasuk}
+                fullWidth
                 sx={{
-                  width: "100%",
-                  minHeight: "54px",
-                  marginTop: "3px",
-                  padding: "13px 20px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "12px",
-                  border: "none",
-                  borderRadius: "11px",
-                  color: "white",
-                  background: "linear-gradient(100deg, #6D28D9, #5B21C7)",
+                  minHeight: "48px",
+                  padding: "12px 20px",
+                  borderRadius: "10px",
+                  backgroundColor: WARNA_LOGIN.navyUtama,
+                  color: WARNA_LOGIN.putih,
                   fontSize: "15px",
                   fontWeight: 700,
-                  lineHeight: "normal",
+                  lineHeight: 1.4,
                   letterSpacing: "normal",
-                  cursor: "pointer",
-                  transition: "transform 0.2s, box-shadow 0.2s",
+                  transition: "background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease",
                   "&:hover": {
-                    background: "linear-gradient(100deg, #6D28D9, #5B21C7)",
+                    backgroundColor: WARNA_LOGIN.navyGelap,
                     transform: "translateY(-1px)",
-                    boxShadow: "0 8px 20px #6D28D940",
+                    boxShadow: "0 10px 22px rgba(11, 35, 72, 0.24)",
+                  },
+                  "&.Mui-disabled": {
+                    backgroundColor: "#6D7D96",
+                    color: WARNA_LOGIN.putih,
                   },
                 }}
               >
@@ -710,16 +1069,39 @@ export default function LoginPage({ onLoginSuccess }) {
               </Button>
             </Box>
 
-            {pesan.map((item) => (
-              <Typography key={item} component="p" role="status">
-                {item}
-              </Typography>
-            ))}
-
-            <Box
-              component="footer"
-              sx={{ marginTop: "25px", paddingTop: "18px", borderTop: "1px solid #E7DFFF", textAlign: "center" }}
-            />
+            {pesan.length > 0 && (
+              <Box
+                role="status"
+                aria-live="polite"
+                sx={{
+                  mt: "16px",
+                  px: "14px",
+                  py: "10px",
+                  borderRadius: "10px",
+                  backgroundColor: "#FEF2F2",
+                  border: "1px solid #FECACA",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "4px",
+                }}
+              >
+                {pesan.map((item) => (
+                  <Typography
+                    key={item}
+                    component="p"
+                    sx={{
+                      margin: 0,
+                      color: "#B91C1C",
+                      fontSize: "12.5px",
+                      fontWeight: 500,
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    {item}
+                  </Typography>
+                ))}
+              </Box>
+            )}
           </Box>
         </Box>
       </Box>
