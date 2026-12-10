@@ -1,144 +1,84 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
+import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ArticleIcon from "@mui/icons-material/Article";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import EditIcon from "@mui/icons-material/Edit";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
-import DescriptionIcon from "@mui/icons-material/Description";
-import DownloadIcon from "@mui/icons-material/Download";
-import FormControl from "@mui/material/FormControl";
-import Grid from "@mui/material/Grid";
-import ImageIcon from "@mui/icons-material/Image";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import InputAdornment from "@mui/material/InputAdornment";
-import InputLabel from "@mui/material/InputLabel";
-import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import MenuItem from "@mui/material/MenuItem";
-import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import SearchIcon from "@mui/icons-material/Search";
-import Select from "@mui/material/Select";
-import SlideshowIcon from "@mui/icons-material/Slideshow";
-import Tab from "@mui/material/Tab";
+import Snackbar from "@mui/material/Snackbar";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { sipemaTheme, WARNA } from "../../theme/sipemaTheme";
+import { ambilMeeting, ambilMeetings, hapusMeeting } from "../../api/meetingApi";
 import { animasiMasuk } from "../../theme/animasi";
+import { rute, ubahMeetingPath } from "../../router/rute";
+import { sipemaTheme, WARNA } from "../../theme/sipemaTheme";
 
-/* ========================================
-   DATA DUMMY MONITORING MEETING
-   ======================================== */
-
-const daftarMeeting = [
-  { id: 1, judul: "Planning Sprint Oktober", kode: "M-015", tanggal: "12 Okt 2026", tanggalLengkap: "Senin, 12 Oktober 2026", jam: "09:00–10:30", jamLengkap: "09:00–10:30 WIB", lokasi: "Ruang Rapat B", peserta: 6, status: "Dijadwalkan", dibuatOleh: "Dewi Anggraini, Sekretaris", agenda: ["Pembahasan target sprint", "Alokasi tugas tim", "Evaluasi risiko proyek"] },
-  { id: 2, judul: "Rapat Evaluasi Proyek Q3", kode: "M-014", kodeForm: "FR-02", tanggal: "8 Okt 2026", tanggalLengkap: "Rabu, 8 Oktober 2026", jam: "09:00–11:00", jamLengkap: "09:00–11:00 WIB", lokasi: "Ruang Rapat Utama", peserta: 8, status: "Dijadwalkan", dibuatOleh: "Dewi Anggraini, Sekretaris", agenda: ["Review capaian Q3", "Pembahasan kendala", "Rencana perbaikan"] },
-  { id: 3, judul: "Koordinasi Anggaran 2027", kode: "M-013", kodeForm: "FR-04", tanggal: "6 Okt 2026", tanggalLengkap: "Selasa, 6 Oktober 2026", jam: "13:00–15:00", jamLengkap: "13:00–15:00 WIB", lokasi: "Ruang Rapat Utama", peserta: 7, status: "Selesai", dibuatOleh: "Dewi Anggraini, Sekretaris", agenda: ["Usulan anggaran divisi", "Review proyeksi biaya", "Pembagian prioritas anggaran"] },
-  { id: 4, judul: "Review Sistem Absensi", kode: "M-012", kodeForm: "FR-03", tanggal: "28 Sep 2026", tanggalLengkap: "Minggu, 28 September 2026", jam: "10:00–12:00", jamLengkap: "10:00–12:00 WIB", lokasi: "Ruang Rapat B", peserta: 5, status: "Selesai", dibuatOleh: "Dewi Anggraini, Sekretaris", agenda: ["Evaluasi penggunaan sistem", "Perbaikan bug", "Usulan pengembangan"] },
-  { id: 5, judul: "Sosialisasi SOP Baru", kode: "M-011", kodeForm: "FR-05", tanggal: "25 Sep 2026", tanggalLengkap: "Kamis, 25 September 2026", jam: "14:00–15:30", jamLengkap: "14:00–15:30 WIB", lokasi: "Aula Lantai 2", peserta: 12, status: "Selesai", dibuatOleh: "Dewi Anggraini, Sekretaris", agenda: ["Pengenalan SOP baru", "Tanya jawab", "Sosialisasi implementasi"] },
+const OPSI_STATUS = [
+  { label: "Semua status", value: "" },
+  { label: "Terjadwal", value: "terjadwal" },
+  { label: "Berlangsung", value: "berlangsung" },
+  { label: "Selesai", value: "selesai" },
+  { label: "Dibatalkan", value: "dibatalkan" },
 ];
 
-const opsiStatus = ["Semua status"];
-
-const daftarPeserta = [
-  { id: 1, nama: "Dewi Anggraini", divisi: "Sekretariat", inisial: "DA" },
-  { id: 2, nama: "Budi Santoso", divisi: "Teknologi Informasi", inisial: "BS" },
-  { id: 3, nama: "Agus Pratama", divisi: "Keuangan", inisial: "AP" },
-  { id: 4, nama: "Maya Putri", divisi: "Keuangan", inisial: "MP" },
-  { id: 5, nama: "Hendra Wijaya", divisi: "Operasional", inisial: "HW" },
-  { id: 6, nama: "Siti Rahmawati", divisi: "HRD", inisial: "SR" },
-  { id: 7, nama: "Rudi Hartono", divisi: "Direksi", inisial: "RH" },
-];
-
-const daftarNotulen = {
-  pembahasan: [
-    "Pembahasan alokasi anggaran untuk seluruh divisi berdasarkan usulan.",
-    "Review proyeksi biaya operasional tahun 2027.",
-    "Pembagian prioritas anggaran antara program wajib dan pengembangan.",
-  ],
-  keputusan: [
-    "Disetujui alokasi anggaran awal untuk divisi prioritas.",
-    "Keuangan wajib menyesuaikan rincian anggaran sesuai usulan revisi.",
-    "Hasil final akan dibahas pada rapat lanjutan minggu berikutnya.",
-  ],
-  lampiran: { nama: "Usulan-Anggaran-v2.xlsx", ukuran: "214 KB" },
-};
-
-const daftarTindakLanjut = [
-  { id: 1, judul: "Susun revisi anggaran divisi IT", kode: "TL-031", pic: "Budi Santoso", picInisial: "BS", tanggal: "14 Okt 2026", status: "Proses" },
-  { id: 2, judul: "Kirim rekap vendor ke Keuangan", kode: "TL-030", pic: "Agus Pratama", picInisial: "AP", tanggal: "9 Okt 2026", status: "Belum dimulai" },
-];
-
-const daftarDokumentasi = [
-  { id: 1, nama: "Foto-meeting-1.jpg", ukuran: "1.2 MB", icon: <InsertDriveFileIcon /> },
-  { id: 2, nama: "Foto-meeting-2.jpg", ukuran: "980 KB", icon: <InsertDriveFileIcon /> },
-  { id: 3, nama: "Daftar-hadir.pdf", ukuran: "320 KB", icon: <DescriptionIcon /> },
-  { id: 4, nama: "Materi-paparan.pptx", ukuran: "4.6 MB", icon: <ArticleIcon /> },
-];
-
-/* ========================================
-   HALAMAN MONITORING MEETING ADMIN - 100% MUI
-   ======================================== */
+function inisial(nama) {
+  return String(nama || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((bagian) => bagian[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
 
 function DetailMeetingView({ meeting, onKembali }) {
   const [activeTab, setActiveTab] = useState(0);
-
-  const statusStyle = (status) => {
-    if (status === "Selesai") {
-      return {
-        backgroundColor: "rgba(46, 125, 50, 0.08)",
-        color: "#2e7d32",
-        border: "1px solid rgba(46, 125, 50, 0.3)",
-      };
-    }
-    return {
-      backgroundColor: "rgba(109, 40, 217, 0.1)",
-      color: WARNA.ungu,
-      border: "1px solid rgba(109, 40, 217, 0.35)",
-    };
-  };
-
-  const statusTlStyle = (status) => {
-    if (status === "Proses") {
-      return {
-        backgroundColor: "rgba(255, 152, 0, 0.14)",
-        color: "#ed6c02",
-        border: "1px solid rgba(255, 152, 0, 0.5)",
-      };
-    }
-    return {
-      backgroundColor: "rgba(158, 158, 158, 0.16)",
-      color: "#616161",
-      border: "1px solid rgba(158, 158, 158, 0.55)",
-    };
-  };
-
-  const avatarStyle = {
-    width: 34,
-    height: 34,
-    bgcolor: "rgba(109, 40, 217, 0.14)",
-    color: WARNA.ungu,
-    fontSize: 11,
-    fontWeight: 700,
-  };
-
-  const lavSoft = "#f8f6fe";
+  const details = [
+    ["Tanggal", meeting.tanggalLong || meeting.tanggalLengkap],
+    ["Waktu", `${meeting.jamMulai}–${meeting.jamSelesai} WIB`],
+    ["Jenis meeting", meeting.jenisMeeting === "online" ? "Online" : "Offline"],
+    [meeting.jenisMeeting === "online" ? "Link meeting" : "Lokasi", meeting.lokasi],
+    ["Status", meeting.status],
+    ["Dibuat oleh", meeting.dibuatOleh],
+  ];
 
   return (
     <Box sx={{ ...animasiMasuk("0ms") }}>
+      <Button
+        startIcon={<ArrowBackIcon />}
+        onClick={onKembali}
+        sx={{ mb: 1.5, px: 0, color: WARNA.teksRedup }}
+      >
+        Kembali ke monitoring meeting
+      </Button>
       <Box sx={{ mb: 3 }}>
         <Typography variant="h5" sx={{ fontWeight: 700, color: WARNA.teksGelap, lineHeight: 1.3, mb: 0.5 }}>
-          {meeting.judul || "Planning Sprint Oktober"}
+          {meeting.judul}
+        </Typography>
+        <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+          {meeting.kode} · {meeting.tanggalLengkap}
         </Typography>
       </Box>
-
       <Card
         elevation={0}
         sx={{
@@ -151,10 +91,10 @@ function DetailMeetingView({ meeting, onKembali }) {
       >
         <Tabs
           value={activeTab}
-          onChange={(_, v) => setActiveTab(v)}
+          onChange={(_, value) => setActiveTab(value)}
           variant="scrollable"
           scrollButtons="auto"
-          allowScrollButtonsMobile
+          aria-label="Detail meeting"
           sx={{
             px: { xs: 1.5, md: 2.5 },
             minHeight: 48,
@@ -166,13 +106,8 @@ function DetailMeetingView({ meeting, onKembali }) {
               minHeight: 48,
               px: { xs: 1.5, md: 2 },
             },
-            "& .Mui-selected": {
-              color: WARNA.ungu,
-            },
-            "& .MuiTabs-indicator": {
-              backgroundColor: WARNA.ungu,
-              height: 2,
-            },
+            "& .Mui-selected": { color: WARNA.ungu },
+            "& .MuiTabs-indicator": { backgroundColor: WARNA.ungu, height: 2 },
           }}
         >
           <Tab label="Info" />
@@ -181,318 +116,119 @@ function DetailMeetingView({ meeting, onKembali }) {
           <Tab label="Tindak lanjut" />
           <Tab label="Dokumentasi" />
         </Tabs>
-
         {activeTab === 0 && (
-          <Box sx={{ p: { xs: 2, md: 3 }, display: "flex", flexDirection: "column", gap: 2.5 }}>
+          <Box sx={{ p: { xs: 2, md: 3 }, display: "grid", gap: 2 }}>
             <Card
               elevation={0}
               sx={{
                 borderRadius: 2.5,
                 border: `1px solid ${WARNA.garis}`,
-                backgroundColor: lavSoft,
+                backgroundColor: "#f8f6fe",
                 p: { xs: 2, md: 2.5 },
               }}
             >
-              <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>Informasi Meeting</Typography>
-              <Grid container spacing={{ xs: 2, md: 2.5 }}>
-                <Grid item xs={12} md={4}>
-                  <Typography variant="body2" sx={{ mb: 0.5, color: WARNA.teksRedupLembut }}>Tanggal</Typography>
-                  <Typography sx={{ color: WARNA.teks, fontWeight: 600 }}>{meeting.tanggalLengkap || "Senin, 12 Oktober 2026"}</Typography>
-                </Grid>
-                <Grid item xs={12} md={4}>
-                  <Typography variant="body2" sx={{ mb: 0.5, color: WARNA.teksRedupLembut }}>Waktu</Typography>
-                  <Typography sx={{ color: WARNA.teks, fontWeight: 600 }}>{meeting.jamLengkap || "09.00-10.30 WIB"}</Typography>
-                </Grid>
-                <Grid item xs={12} md={4}>
-                  <Typography variant="body2" sx={{ mb: 0.5, color: WARNA.teksRedupLembut }}>Lokasi</Typography>
-                  <Typography sx={{ color: WARNA.teks, fontWeight: 600 }}>{meeting.lokasi || "Ruang Rapat B"}</Typography>
-                </Grid>
-              </Grid>
-              <Box sx={{ mt: 2 }}>
-                <Typography variant="body2" sx={{ mb: 0.5, color: WARNA.teksRedupLembut }}>Dibuat oleh</Typography>
-                <Typography sx={{ color: WARNA.teks, fontWeight: 600 }}>{meeting.dibuatOleh || "Dewi Anggraini, Sekretaris"}</Typography>
-              </Box>
-            </Card>
-
-            <Card
-              elevation={0}
-              sx={{
-                borderRadius: 2.5,
-                border: `1px solid ${WARNA.garis}`,
-                backgroundColor: lavSoft,
-                p: { xs: 2, md: 2.5 },
-              }}
-            >
-              <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>Agenda</Typography>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                {(meeting.agenda || ["Pembahasan target sprint", "Alokasi tugas tim", "Evaluasi risiko proyek"]).map((item, idx) => (
-                  <Box key={idx} sx={{ display: "flex", alignItems: "flex-start", gap: 1.25 }}>
-                    <Box
-                      sx={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: "50%",
-                        backgroundColor: "rgba(109, 40, 217, 0.16)",
-                        color: WARNA.ungu,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: 12,
-                        fontWeight: 700,
-                        mt: 0.25,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {idx + 1}
-                    </Box>
-                    <Typography sx={{ color: WARNA.teks, fontSize: 14, lineHeight: 1.8 }}>{item}</Typography>
-                  </Box>
-                ))}
-              </Box>
-            </Card>
-          </Box>
-        )}
-
-        {activeTab === 1 && (
-          <Box sx={{ p: { xs: 2, md: 3 } }}>
-            <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>Daftar Peserta</Typography>
-            <Card
-              elevation={0}
-              sx={{
-                borderRadius: 2.5,
-                border: `1px solid ${WARNA.garis}`,
-                overflow: "hidden",
-              }}
-            >
-              <TableContainer sx={{ overflowX: "auto" }}>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Nama</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Divisi</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {daftarPeserta.map((peserta) => (
-                      <TableRow key={peserta.id} sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
-                        <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                            <Avatar sx={{ ...avatarStyle }}>{peserta.inisial}</Avatar>
-                            <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600 }}>{peserta.nama}</Typography>
-                          </Box>
-                        </TableCell>
-                        <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                          <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{peserta.divisi}</Typography>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Card>
-          </Box>
-        )}
-
-        {activeTab === 2 && (
-          <Box sx={{ p: { xs: 2, md: 3 }, display: "flex", flexDirection: "column", gap: 2.5 }}>
-            <Card
-              elevation={0}
-              sx={{
-                borderRadius: 2.5,
-                border: `1px solid ${WARNA.garis}`,
-                backgroundColor: lavSoft,
-                p: { xs: 2, md: 2.5 },
-              }}
-            >
-              <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.25, fontSize: 14 }}>Pembahasan</Typography>
-              <Box component="ul" sx={{ pl: 3, m: 0, display: "flex", flexDirection: "column", gap: 0.9 }}>
-                {daftarNotulen.pembahasan.map((item, idx) => (
-                  <Box component="li" key={idx} sx={{ color: WARNA.teks, fontSize: 14, lineHeight: 1.8 }}>{item}</Box>
-                ))}
-              </Box>
-            </Card>
-
-            <Card
-              elevation={0}
-              sx={{
-                borderRadius: 2.5,
-                border: `1px solid ${WARNA.garis}`,
-                backgroundColor: lavSoft,
-                p: { xs: 2, md: 2.5 },
-              }}
-            >
-              <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.25, fontSize: 14 }}>Hasil dan Keputusan</Typography>
-              <Box component="ul" sx={{ pl: 3, m: 0, display: "flex", flexDirection: "column", gap: 0.9 }}>
-                {daftarNotulen.keputusan.map((item, idx) => (
-                  <Box component="li" key={idx} sx={{ color: WARNA.teks, fontSize: 14, lineHeight: 1.8 }}>{item}</Box>
-                ))}
-              </Box>
-            </Card>
-
-            <Card
-              elevation={0}
-              sx={{
-                borderRadius: 2.5,
-                border: `1px solid ${WARNA.garis}`,
-                backgroundColor: lavSoft,
-                p: { xs: 2, md: 2.5 },
-              }}
-            >
-              <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.25, fontSize: 14 }}>Lampiran File</Typography>
-              <Card
-                elevation={0}
+              <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>
+                Informasi Meeting
+              </Typography>
+              <Box
                 sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  p: { xs: 1.75, md: 2 },
-                  borderRadius: 2,
-                  border: `1px solid ${WARNA.garis}`,
-                  backgroundColor: "#ffffff",
-                  flexWrap: { xs: "wrap", sm: "nowrap" },
-                  gap: 1.5,
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" },
+                  gap: 2,
                 }}
               >
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
-                  <InsertDriveFileIcon sx={{ color: WARNA.ungu, flexShrink: 0 }} />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{daftarNotulen.lampiran.nama}</Typography>
-                    <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>{daftarNotulen.lampiran.ukuran}</Typography>
+                {details.map(([label, value]) => (
+                  <Box key={label}>
+                    <Typography sx={{ mb: 0.5, color: WARNA.teksRedupLembut, fontSize: 12 }}>
+                      {label}
+                    </Typography>
+                    <Typography sx={{ color: WARNA.teks, fontWeight: 600, fontSize: 13, overflowWrap: "anywhere" }}>
+                      {value || "—"}
+                    </Typography>
                   </Box>
-                </Box>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  startIcon={<DownloadIcon />}
-                  sx={{
-                    borderRadius: 2,
-                    textTransform: "none",
-                    fontWeight: 600,
-                    borderColor: "#e7dcfa",
-                    color: WARNA.ungu,
-                    flexShrink: 0,
-                    "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
-                  }}
-                >
-                  Unduh
-                </Button>
-              </Card>
+                ))}
+              </Box>
+              <Box sx={{ mt: 2 }}>
+                <Typography sx={{ mb: 0.5, color: WARNA.teksRedupLembut, fontSize: 12 }}>
+                  Catatan
+                </Typography>
+                <Typography sx={{ color: WARNA.teks, fontSize: 13, whiteSpace: "pre-wrap" }}>
+                  {meeting.catatan || "Belum ada catatan meeting."}
+                </Typography>
+              </Box>
             </Card>
-          </Box>
-        )}
-
-        {activeTab === 3 && (
-          <Box sx={{ p: { xs: 2, md: 3 } }}>
-            <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>Daftar Tindak Lanjut</Typography>
             <Card
               elevation={0}
               sx={{
                 borderRadius: 2.5,
                 border: `1px solid ${WARNA.garis}`,
-                overflow: "hidden",
+                backgroundColor: "#f8f6fe",
+                p: { xs: 2, md: 2.5 },
               }}
             >
-              <TableContainer sx={{ overflowX: "auto" }}>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Tindak Lanjut</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>PIC</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Tanggal</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Status</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {daftarTindakLanjut.map((tl) => (
-                      <TableRow key={tl.id} sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
-                        <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                          <Box>
-                            <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600 }}>{tl.judul}</Typography>
-                            <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>{tl.kode}</Typography>
-                          </Box>
-                        </TableCell>
-                        <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                            <Avatar sx={{ ...avatarStyle }}>{tl.picInisial}</Avatar>
-                            <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{tl.pic}</Typography>
-                          </Box>
-                        </TableCell>
-                        <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                          <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{tl.tanggal}</Typography>
-                        </TableCell>
-                        <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                          <Chip label={tl.status} size="small" sx={{ height: 26, fontSize: 11, fontWeight: 600, borderRadius: 2, ...statusTlStyle(tl.status) }} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>
+                Agenda
+              </Typography>
+              {meeting.agenda.length ? (
+                <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
+                  {meeting.agenda.map((item, index) => (
+                    <Typography component="li" key={`${item}-${index}`} sx={{ mb: 0.5, color: WARNA.teks, fontSize: 13 }}>
+                      {item}
+                    </Typography>
+                  ))}
+                </Box>
+              ) : (
+                <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+                  Belum ada agenda meeting.
+                </Typography>
+              )}
             </Card>
           </Box>
         )}
-
-        {activeTab === 4 && (
+        {activeTab === 1 && (
           <Box sx={{ p: { xs: 2, md: 3 } }}>
-            <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>Daftar Dokumentasi</Typography>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
-              {daftarDokumentasi.map((file) => {
-                const getIcon = () => {
-                  const n = file.nama.toLowerCase();
-                  if (n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png")) {
-                    return <ImageIcon sx={{ color: WARNA.ungu }} />;
-                  }
-                  if (n.endsWith(".pdf")) {
-                    return <PictureAsPdfIcon sx={{ color: "#d32f2f" }} />;
-                  }
-                  if (n.endsWith(".ppt") || n.endsWith(".pptx")) {
-                    return <SlideshowIcon sx={{ color: "#ed6c02" }} />;
-                  }
-                  return <ArticleIcon sx={{ color: WARNA.ungu }} />;
-                };
-                return (
-                  <Card
-                    key={file.id}
-                    elevation={0}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      p: { xs: 1.75, md: 2 },
-                      borderRadius: 2,
-                      border: `1px solid ${WARNA.garis}`,
-                      backgroundColor: "#fbfaff",
-                      flexWrap: { xs: "wrap", sm: "nowrap" },
-                      gap: 1.5,
-                    }}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
-                      <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0 }}>{getIcon()}</Box>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{file.nama}</Typography>
-                        <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>{file.ukuran}</Typography>
-                      </Box>
-                    </Box>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      startIcon={<DownloadIcon />}
-                      sx={{
-                        borderRadius: 2,
-                        textTransform: "none",
-                        fontWeight: 600,
-                        borderColor: "#e7dcfa",
-                        color: WARNA.ungu,
-                        flexShrink: 0,
-                        "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
-                      }}
-                    >
-                      Unduh
-                    </Button>
-                  </Card>
-                );
-              })}
+            <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 1.5, fontSize: 14 }}>
+              Daftar Peserta ({meeting.daftarPeserta.length})
+            </Typography>
+            <Box sx={{ display: "grid", gap: 1 }}>
+              {meeting.participants.map((participant) => (
+                <Box
+                  key={participant.id}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    p: 1.25,
+                    border: `1px solid ${WARNA.garis}`,
+                    borderRadius: 2,
+                  }}
+                >
+                  <Avatar sx={{ width: 34, height: 34, bgcolor: "rgba(109, 40, 217, 0.14)", color: WARNA.ungu, fontSize: 11, fontWeight: 700 }}>
+                    {inisial(participant.name)}
+                  </Avatar>
+                  <Box>
+                    <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600 }}>
+                      {participant.name}
+                    </Typography>
+                    <Typography sx={{ color: WARNA.teksRedup, fontSize: 11 }}>
+                      @{participant.username}
+                    </Typography>
+                  </Box>
+                </Box>
+              ))}
+              {!meeting.participants.length && (
+                <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+                  Belum ada peserta meeting.
+                </Typography>
+              )}
             </Box>
+          </Box>
+        )}
+        {activeTab > 1 && (
+          <Box sx={{ p: { xs: 2, md: 3 } }}>
+            <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+              Data {["", "", "notulen", "tindak lanjut", "dokumentasi"][activeTab]} belum tersedia.
+            </Typography>
           </Box>
         )}
       </Card>
@@ -501,40 +237,98 @@ function DetailMeetingView({ meeting, onKembali }) {
 }
 
 export default function MonitoringMeetingPage() {
-  const [mounted, setMounted] = useState(true);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [mounted] = useState(true);
   const [cari, setCari] = useState("");
-  const [statusFilter, setStatusFilter] = useState("Semua status");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [meetings, setMeetings] = useState([]);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
+  const [meetingToDelete, setMeetingToDelete] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [error, setError] = useState("");
+  const [notification, setNotification] = useState("");
 
-  const daftarTersaring = useMemo(() => {
-    const kunci = cari.trim().toLowerCase();
-    return daftarMeeting.filter((item) => {
-      const cocokCari = kunci === "" || item.judul.toLowerCase().includes(kunci) || item.kode.toLowerCase().includes(kunci);
-      const cocokStatus = statusFilter === "Semua status" || item.status === statusFilter;
-      return cocokCari && cocokStatus;
-    });
+  useEffect(() => {
+    const message = location.state?.meetingNotification;
+    if (!message) return;
+    setNotification(message);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await ambilMeetings(
+          { search: cari.trim(), status: statusFilter },
+          { signal: controller.signal },
+        );
+        setMeetings(data);
+      } catch (requestError) {
+        if (requestError?.name !== "AbortError") {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Data meeting tidak dapat dimuat.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [cari, statusFilter]);
 
-  const statusStyle = (status) => {
-    if (status === "Selesai") {
-      return {
-        backgroundColor: "rgba(46, 125, 50, 0.08)",
-        color: "#2e7d32",
-        border: "1px solid rgba(46, 125, 50, 0.3)",
-      };
+  const bukaDetail = async (id) => {
+    setLoadingDetail(true);
+    setError("");
+    try {
+      setSelectedMeeting(await ambilMeeting(id));
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Detail meeting tidak dapat dimuat.",
+      );
+    } finally {
+      setLoadingDetail(false);
     }
-    return {
-      backgroundColor: "rgba(109, 40, 217, 0.08)",
-      color: WARNA.ungu,
-      border: "1px solid rgba(109, 40, 217, 0.3)",
-    };
+  };
+
+  const hapus = async () => {
+    if (!meetingToDelete) return;
+    try {
+      await hapusMeeting(meetingToDelete.id);
+      setMeetings((current) =>
+        current.filter((meeting) => meeting.id !== meetingToDelete.id),
+      );
+      setNotification(`Meeting "${meetingToDelete.judul}" berhasil dihapus.`);
+    } catch (requestError) {
+      setNotification(
+        requestError instanceof Error
+          ? requestError.message
+          : "Meeting tidak dapat dihapus.",
+      );
+    } finally {
+      setMeetingToDelete(null);
+    }
   };
 
   if (selectedMeeting) {
     return (
       <ThemeProvider theme={sipemaTheme}>
         <Box sx={{ maxWidth: "1400px", width: "100%", margin: "0 auto" }}>
-          <DetailMeetingView meeting={selectedMeeting} onKembali={() => setSelectedMeeting(null)} />
+          <DetailMeetingView
+            meeting={selectedMeeting}
+            onKembali={() => setSelectedMeeting(null)}
+          />
         </Box>
       </ThemeProvider>
     );
@@ -543,10 +337,27 @@ export default function MonitoringMeetingPage() {
   return (
     <ThemeProvider theme={sipemaTheme}>
       <Box sx={{ maxWidth: "1400px", width: "100%", margin: "0 auto" }}>
-        <Box sx={{ mb: 3, ...(mounted ? animasiMasuk("0ms") : {}) }}>
+        <Box
+          sx={{
+            mb: 3,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 2,
+            flexWrap: "wrap",
+            ...(mounted ? animasiMasuk("0ms") : {}),
+          }}
+        >
           <Typography variant="h5" sx={{ fontWeight: "bold", color: WARNA.teksGelap }}>
             Monitoring meeting
           </Typography>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => navigate(rute.meetingBaru)}
+          >
+            Buat meeting
+          </Button>
         </Box>
 
         <Card
@@ -562,29 +373,13 @@ export default function MonitoringMeetingPage() {
             overflow: "hidden",
           }}
         >
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-start",
-              gap: 2,
-              flexWrap: "wrap",
-              mb: 3,
-            }}
-          >
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mb: 3 }}>
             <TextField
               size="small"
               value={cari}
-              onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari judul atau kode meeting"
-              sx={{
-                width: "100%",
-                maxWidth: 340,
-                "@media (max-width:700px)": { maxWidth: "100%" },
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: 2,
-                },
-              }}
+              onChange={(event) => setCari(event.target.value)}
+              placeholder="Cari judul meeting"
+              sx={{ width: "100%", maxWidth: 340, "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -593,77 +388,116 @@ export default function MonitoringMeetingPage() {
                 ),
               }}
             />
+            <TextField
+              select
+              size="small"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter status meeting"
+              sx={{ minWidth: 160, "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+            >
+              {OPSI_STATUS.map((status) => (
+                <MenuItem key={status.value || "all"} value={status.value}>
+                  {status.label}
+                </MenuItem>
+              ))}
+            </TextField>
           </Box>
 
-          <TableContainer sx={{ maxWidth: "100%", borderRadius: 2, border: `1px solid ${WARNA.garis}`, overflow: "hidden" }}>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Meeting</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Waktu</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Lokasi</TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}`, width: 110, minWidth: 110, textAlign: "center", pr: 4 }}>Peserta</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Status</TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Aksi</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {daftarTersaring.map((item) => (
-                  <TableRow key={item.id} sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Box>
-                        <Typography sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13 }}>{item.judul}</Typography>
-                        <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>{item.kode}</Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Box>
-                        <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{item.tanggal}</Typography>
-                        <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>{item.jam}</Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{item.lokasi}</Typography>
-                    </TableCell>
-                    <TableCell align="center" sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}`, width: 110, minWidth: 110, textAlign: "center", pr: 4 }}>
-                      <Typography sx={{ color: WARNA.teks, fontSize: 13, textAlign: "center" }}>{item.peserta}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Chip
-                        label={item.status}
-                        size="small"
-                        sx={{
-                          height: 26,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          borderRadius: 2,
-                          ...statusStyle(item.status),
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell align="center" sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => setSelectedMeeting(item)}
-                        sx={{
-                          borderRadius: 2,
-                          textTransform: "none",
-                          fontWeight: 600,
-                          borderColor: "#e7dcfa",
-                          color: WARNA.ungu,
-                          "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
-                        }}
-                      >
-                        Detail
-                      </Button>
-                    </TableCell>
+          {error && (
+            <Typography role="alert" sx={{ mb: 2, color: WARNA.bahaya, fontSize: 13 }}>
+              {error}
+            </Typography>
+          )}
+          {loading || loadingDetail ? (
+            <Typography role="status" sx={{ py: 4, color: WARNA.teksRedup, textAlign: "center" }}>
+              Memuat data meeting...
+            </Typography>
+          ) : meetings.length === 0 ? (
+            <Typography sx={{ py: 4, color: WARNA.teksRedup, textAlign: "center", fontSize: 13 }}>
+              {cari || statusFilter ? "Tidak ada meeting yang cocok dengan pencarian atau filter." : "Belum ada data meeting."}
+            </Typography>
+          ) : (
+            <TableContainer sx={{ maxWidth: "100%", borderRadius: 2, border: `1px solid ${WARNA.garis}`, overflow: "auto" }}>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    {["Meeting", "Waktu", "Lokasi / link", "Peserta", "Status", "Aksi"].map((heading) => (
+                      <TableCell key={heading} sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>
+                        {heading}
+                      </TableCell>
+                    ))}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </TableHead>
+                <TableBody>
+                  {meetings.map((meeting) => (
+                    <TableRow key={meeting.id} sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
+                      <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
+                        <Typography sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13 }}>
+                          {meeting.judul}
+                        </Typography>
+                        <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>
+                          {meeting.kode}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
+                        <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>
+                          {meeting.tanggalLengkap}
+                        </Typography>
+                        <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>
+                          {meeting.waktu}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}`, overflowWrap: "anywhere" }}>
+                        {meeting.lokasi}
+                      </TableCell>
+                      <TableCell align="center" sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
+                        {meeting.peserta}
+                      </TableCell>
+                      <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
+                        <Chip size="small" label={meeting.status} />
+                      </TableCell>
+                      <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
+                        <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                          <Button size="small" onClick={() => bukaDetail(meeting.id)}>
+                            Detail
+                          </Button>
+                          <Button size="small" startIcon={<EditIcon />} onClick={() => navigate(ubahMeetingPath(meeting.id))}>
+                            Ubah
+                          </Button>
+                          <Button size="small" color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setMeetingToDelete(meeting)}>
+                            Hapus
+                          </Button>
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
         </Card>
+
+        <Dialog open={Boolean(meetingToDelete)} onClose={() => setMeetingToDelete(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>Hapus meeting?</DialogTitle>
+          <DialogContent>
+            <Typography sx={{ color: WARNA.teksRedup, fontSize: 13 }}>
+              {meetingToDelete
+                ? `Meeting "${meetingToDelete.judul}" akan dihapus.`
+                : ""}
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setMeetingToDelete(null)}>Batal</Button>
+            <Button color="error" onClick={hapus}>Hapus meeting</Button>
+          </DialogActions>
+        </Dialog>
+        <Snackbar
+          open={Boolean(notification)}
+          autoHideDuration={3500}
+          message={notification}
+          onClose={() => setNotification("")}
+        />
       </Box>
     </ThemeProvider>
   );

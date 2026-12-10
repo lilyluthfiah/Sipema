@@ -8,7 +8,9 @@ export const rute = {
   pengguna: "/pengguna",
   hakAkses: "/hak-akses",
   monitoringMeeting: "/monitoring-meeting",
+  meetingBaru: "/monitoring-meeting/baru",
   detailMeeting: "/monitoring-meeting/:id",
+  ubahMeeting: "/monitoring-meeting/:id/ubah",
   tindakLanjut: "/tindak-lanjut",
   laporan: "/laporan",
   login: "/login",
@@ -60,6 +62,10 @@ export const menuNavigasiKaryawan = [
 
 export function detailMeetingPath(id) {
   return `${rute.monitoringMeeting}/${id}`;
+}
+
+export function ubahMeetingPath(id) {
+  return `${rute.monitoringMeeting}/${id}/ubah`;
 }
 
 export function detailMeetingSekretarisPath(id) {

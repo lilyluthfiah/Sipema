@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -12,12 +12,18 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { ambilJadwalMeetingKaryawan } from "../../data/karyawan";
+import { ambilMeetings } from "../../api/meetingApi";
 import { detailMeetingKaryawanPath } from "../../router/rute";
 import { WARNA } from "../../theme/sipemaTheme";
 import { animasiMasuk } from "../../theme/animasi";
 
-const OPSI_STATUS = ["Semua status", "Dijadwalkan", "Selesai"];
+const OPSI_STATUS = [
+  "Semua status",
+  "Dijadwalkan",
+  "Berlangsung",
+  "Selesai",
+  "Dibatalkan",
+];
 
 function IkonCari() {
   return (
@@ -66,23 +72,50 @@ function BadgeStatus({ status }) {
 
 export default function JadwalMeetingKaryawan() {
   const navigate = useNavigate();
-  const { mounted = true, namaUser = "Budi Santoso" } = useOutletContext() || {};
-  const [meetings] = useState(() => ambilJadwalMeetingKaryawan(namaUser));
+  const { mounted = true } = useOutletContext() || {};
+  const [meetings, setMeetings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [cari, setCari] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua status");
 
-  const daftarTersaring = useMemo(() => {
-    const query = cari.trim().toLowerCase();
-    return meetings.filter((meeting) => {
-      const cocokCari =
-        !query ||
-        meeting.judul.toLowerCase().includes(query) ||
-        meeting.kode.toLowerCase().includes(query);
-      const cocokStatus =
-        statusFilter === "Semua status" || meeting.status === statusFilter;
-      return cocokCari && cocokStatus;
-    });
-  }, [meetings, cari, statusFilter]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const statusApi = {
+      Dijadwalkan: "terjadwal",
+      Berlangsung: "berlangsung",
+      Selesai: "selesai",
+      Dibatalkan: "dibatalkan",
+    }[statusFilter];
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError("");
+      try {
+        setMeetings(
+          await ambilMeetings(
+            { search: cari.trim(), status: statusApi },
+            { signal: controller.signal },
+          ),
+        );
+      } catch (requestError) {
+        if (requestError?.name !== "AbortError") {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Jadwal meeting tidak dapat dimuat.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cari, statusFilter]);
+
+  const daftarTersaring = meetings;
 
   return (
     <>
@@ -219,6 +252,20 @@ export default function JadwalMeetingKaryawan() {
               </TableRow>
             </TableHead>
             <TableBody>
+              {error && (
+                <TableRow>
+                  <TableCell colSpan={6} align="center" sx={{ py: 4, color: WARNA.bahaya }}>
+                    {error}
+                  </TableCell>
+                </TableRow>
+              )}
+              {loading && (
+                <TableRow>
+                  <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                    Memuat jadwal meeting...
+                  </TableCell>
+                </TableRow>
+              )}
               {daftarTersaring.map((meeting) => (
                 <TableRow key={meeting.id} hover>
                   <TableCell>
@@ -268,11 +315,13 @@ export default function JadwalMeetingKaryawan() {
                   </TableCell>
                 </TableRow>
               ))}
-              {daftarTersaring.length === 0 && (
+              {!loading && !error && daftarTersaring.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
                     <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
-                      Tidak ada meeting yang cocok dengan pencarian atau filter.
+                      {cari || statusFilter !== "Semua status"
+                        ? "Tidak ada meeting yang cocok dengan pencarian atau filter."
+                        : "Belum ada meeting yang melibatkan Anda."}
                     </Typography>
                   </TableCell>
                 </TableRow>

@@ -1,33 +1,19 @@
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import DescriptionIcon from "@mui/icons-material/Description";
-import DownloadIcon from "@mui/icons-material/Download";
-import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Snackbar from "@mui/material/Snackbar";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { WARNA } from "../../theme/sipemaTheme";
-import {
-  ambilMeetingSekretaris,
-  hapusMeetingSekretaris,
-  ukuranFile,
-  simpanMeetingSekretaris,
-} from "../../data/meetingSekretaris";
+import { ambilMeeting } from "../../api/meetingApi";
 import { ruteSekretaris } from "../../router/rute";
 
-const NAMA_TAB = ["Info", "Peserta", "Notulen", "Tindak lanjut", "Dokumentasi"];
+const NAMA_TAB = ["Info", "Peserta", "Catatan", "Tindak lanjut", "Dokumentasi"];
 
 function inisial(nama) {
   return nama
@@ -51,127 +37,43 @@ function DetailInfo({ label, children }) {
   );
 }
 
-function bacaFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error(`Gagal membaca ${file.name}.`));
-    reader.readAsDataURL(file);
-  });
-}
-
-function unduhFile(file) {
-  const href = file.dataUrl
-    ? file.dataUrl
-    : URL.createObjectURL(
-        new Blob([`Dokumentasi dummy: ${file.nama}`], { type: "text/plain" }),
-      );
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = file.nama;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  if (!file.dataUrl) URL.revokeObjectURL(href);
-}
-
 function DetailMeetingSekretarisView() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const inputDokumentasi = useRef(null);
-  const [meeting, setMeeting] = useState(() =>
-    ambilMeetingSekretaris().find((item) => String(item.id) === String(id)),
-  );
+  const [meeting, setMeeting] = useState(null);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
   const [tabAktif, setTabAktif] = useState(0);
-  const [pembahasan, setPembahasan] = useState(
-    () => meeting?.notulen?.pembahasan || "",
-  );
-  const [keputusan, setKeputusan] = useState(
-    () => meeting?.notulen?.keputusan || "",
-  );
-  const [dialogHapus, setDialogHapus] = useState(false);
   const [pesan, setPesan] = useState("");
 
-  const simpanPerubahan = (perubahan) => {
-    try {
-      const tersimpan = simpanMeetingSekretaris({ ...meeting, ...perubahan });
-      setMeeting(tersimpan);
-      return true;
-    } catch (error) {
-      setPesan(
-        error instanceof Error
-          ? `Perubahan tidak dapat disimpan: ${error.message}`
-          : "Perubahan tidak dapat disimpan.",
-      );
-      return false;
-    }
-  };
-
-  const simpanNotulen = () => {
-    if (
-      simpanPerubahan({
-        notulen: { pembahasan, keputusan },
+  useEffect(() => {
+    const controller = new AbortController();
+    setSedangMemuat(true);
+    ambilMeeting(id, { signal: controller.signal })
+      .then(setMeeting)
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPesan(
+            error instanceof Error
+              ? error.message
+              : "Detail meeting tidak dapat dimuat.",
+          );
+        }
       })
-    ) {
-      setPesan("Notulen berhasil disimpan.");
-    }
-  };
+      .finally(() => {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      });
+    return () => controller.abort();
+  }, [id]);
 
-  const unggahDokumentasi = async (event) => {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    if (!files.length || !meeting) return;
-
-    try {
-      const dokumentasiBaru = await Promise.all(
-        files.map(async (file, index) => ({
-          id: `${Date.now()}-${index}`,
-          nama: file.name,
-          ukuran: ukuranFile(file.size),
-          dataUrl: await bacaFile(file),
-        })),
-      );
-      if (
-        simpanPerubahan({
-          dokumentasi: [...meeting.dokumentasi, ...dokumentasiBaru],
-        })
-      ) {
-        setPesan("Dokumentasi berhasil ditambahkan.");
-      }
-    } catch (error) {
-      setPesan(
-        error instanceof Error
-          ? `Dokumentasi gagal diunggah: ${error.message}`
-          : "Dokumentasi gagal diunggah.",
-      );
-    }
-  };
-
-  const hapusDokumentasi = (fileId) => {
-    simpanPerubahan({
-      dokumentasi: meeting.dokumentasi.filter((file) => file.id !== fileId),
-    });
-  };
-
-  const konfirmasiHapusMeeting = () => {
-    try {
-      hapusMeetingSekretaris(meeting.id);
-      navigate(ruteSekretaris.meeting);
-    } catch (error) {
-      setPesan(
-        error instanceof Error
-          ? `Meeting tidak dapat dihapus: ${error.message}`
-          : "Meeting tidak dapat dihapus.",
-      );
-      setDialogHapus(false);
-    }
-  };
+  if (sedangMemuat) {
+    return <Typography role="status">Memuat detail meeting...</Typography>;
+  }
 
   if (!meeting) {
     return (
       <Box sx={{ p: 3 }}>
         <Typography component="h1" sx={{ fontSize: 20, fontWeight: 700 }}>
-          Meeting tidak ditemukan
+          {pesan || "Meeting tidak ditemukan"}
         </Typography>
         <Button onClick={() => navigate(ruteSekretaris.meeting)}>
           Kembali ke daftar meeting
@@ -218,13 +120,6 @@ function DetailMeetingSekretarisView() {
             }
           >
             Ubah meeting
-          </Button>
-          <Button
-            color="error"
-            variant="outlined"
-            onClick={() => setDialogHapus(true)}
-          >
-            Hapus meeting
           </Button>
         </Box>
       </Box>
@@ -288,7 +183,11 @@ function DetailMeetingSekretarisView() {
                 <DetailInfo label="Tanggal">{meeting.tanggalLengkap}</DetailInfo>
                 <DetailInfo label="Jam mulai">{meeting.jamMulai}</DetailInfo>
                 <DetailInfo label="Jam selesai">{meeting.jamSelesai}</DetailInfo>
-                <DetailInfo label="Lokasi">{meeting.lokasi}</DetailInfo>
+                <DetailInfo label="Jenis meeting">
+                  {meeting.jenisMeeting === "online" ? "Online" : "Offline"}
+                </DetailInfo>
+                <DetailInfo label="Lokasi / link">{meeting.lokasi}</DetailInfo>
+                <DetailInfo label="Dibuat oleh">{meeting.dibuatOleh}</DetailInfo>
                 <DetailInfo label="Status meeting">
                   <Chip
                     size="small"
@@ -297,6 +196,14 @@ function DetailMeetingSekretarisView() {
                     variant="outlined"
                   />
                 </DetailInfo>
+              </Box>
+              <Box>
+                <Typography sx={{ mb: 0.5, color: WARNA.teksRedup, fontSize: 11 }}>
+                  Catatan
+                </Typography>
+                <Typography sx={{ color: WARNA.teks, fontSize: 13, whiteSpace: "pre-wrap" }}>
+                  {meeting.catatan || "Belum ada catatan meeting."}
+                </Typography>
               </Box>
               <Box>
                 <Typography
@@ -314,6 +221,11 @@ function DetailMeetingSekretarisView() {
                       {item}
                     </Typography>
                   ))}
+                  {!meeting.agenda.length && (
+                    <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+                      Belum ada agenda meeting.
+                    </Typography>
+                  )}
                 </Box>
               </Box>
             </Box>
@@ -364,31 +276,9 @@ function DetailMeetingSekretarisView() {
           )}
 
           {tabAktif === 2 && (
-            <Box sx={{ display: "grid", gap: 1.5 }}>
-              <TextField
-                label="Pembahasan"
-                multiline
-                minRows={4}
-                value={pembahasan}
-                onChange={(event) => setPembahasan(event.target.value)}
-                placeholder="Catat hasil pembahasan meeting..."
-                fullWidth
-              />
-              <TextField
-                label="Keputusan"
-                multiline
-                minRows={4}
-                value={keputusan}
-                onChange={(event) => setKeputusan(event.target.value)}
-                placeholder="Catat keputusan yang dihasilkan..."
-                fullWidth
-              />
-              <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-                <Button variant="contained" onClick={simpanNotulen}>
-                  Simpan notulen
-                </Button>
-              </Box>
-            </Box>
+            <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+              Data notulen belum tersedia.
+            </Typography>
           )}
 
           {tabAktif === 3 && (
@@ -445,15 +335,6 @@ function DetailMeetingSekretarisView() {
                       borderRadius: 1,
                     }}
                   >
-                    {file.nama.toLowerCase().endsWith(".pdf") ? (
-                      <DescriptionIcon
-                        sx={{ color: WARNA.teksRedup, fontSize: 19 }}
-                      />
-                    ) : (
-                      <InsertDriveFileIcon
-                        sx={{ color: WARNA.teksRedup, fontSize: 19 }}
-                      />
-                    )}
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography
                         sx={{
@@ -470,20 +351,6 @@ function DetailMeetingSekretarisView() {
                         {file.ukuran}
                       </Typography>
                     </Box>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={<DownloadIcon />}
-                      onClick={() => unduhFile(file)}
-                    >
-                      Unduh
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={() => hapusDokumentasi(file.id)}
-                    >
-                      Hapus
-                    </Button>
                   </Box>
                 ))}
                 {!meeting.dokumentasi.length && (
@@ -492,61 +359,11 @@ function DetailMeetingSekretarisView() {
                   </Typography>
                 )}
               </Box>
-              <Box
-                sx={{
-                  mt: 1.5,
-                  pt: 1.5,
-                  borderTop: `1px solid ${WARNA.garis}`,
-                  display: "flex",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <input
-                  ref={inputDokumentasi}
-                  type="file"
-                  multiple
-                  hidden
-                  onChange={unggahDokumentasi}
-                  aria-label="Pilih dokumentasi meeting"
-                />
-                <Button
-                  variant="contained"
-                  startIcon={<InsertDriveFileIcon />}
-                  onClick={() => inputDokumentasi.current?.click()}
-                >
-                  Tambah dokumentasi
-                </Button>
-              </Box>
             </Box>
           )}
         </Box>
       </Card>
 
-      <Dialog
-        open={dialogHapus}
-        onClose={() => setDialogHapus(false)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle>Hapus meeting?</DialogTitle>
-        <DialogContent>
-          <Typography sx={{ color: WARNA.teksRedup, fontSize: 13 }}>
-            Meeting &quot;{meeting.judul}&quot; akan dihapus.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogHapus(false)}>Batal</Button>
-          <Button color="error" onClick={konfirmasiHapusMeeting}>
-            Hapus meeting
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Snackbar
-        open={Boolean(pesan)}
-        autoHideDuration={3500}
-        message={pesan}
-        onClose={() => setPesan("")}
-      />
     </Box>
   );
 }

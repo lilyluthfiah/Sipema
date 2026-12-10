@@ -87,6 +87,8 @@ function App() {
             <Route path="pengguna" element={<PenggunaPage />} />
             <Route path="hak-akses" element={<HakAksesPage />} />
             <Route path="monitoring-meeting" element={<MonitoringMeetingPage />} />
+            <Route path="monitoring-meeting/baru" element={<FormMeetingSekretaris />} />
+            <Route path="monitoring-meeting/:id/ubah" element={<FormMeetingSekretaris />} />
             <Route path="monitoring-meeting/:id" element={<DetailMeeting />} />
             <Route path="tindak-lanjut" element={<TindakLanjutPage />} />
             <Route path="laporan" element={<LaporanPage />} />

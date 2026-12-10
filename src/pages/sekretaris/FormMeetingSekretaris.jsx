@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -10,26 +10,11 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { WARNA } from "../../theme/sipemaTheme";
 import {
-  ambilMeetingSekretaris,
-  formatTanggalMeeting,
-  simpanMeetingSekretaris,
-} from "../../data/meetingSekretaris";
-import { ruteSekretaris } from "../../router/rute";
-
-const DAFTAR_KARYAWAN = [
-  "Budi Santoso",
-  "Agus Pratama",
-  "Siti Rahmawati",
-  "Maya Putri",
-  "Rudi Hartono",
-  "Dewi Anggraini",
-  "Hendra Wijaya",
-  "Fajar Nugraha",
-  "Nadia Permata",
-  "Andi Saputra",
-  "Rina Kusuma",
-  "Tono Prasetyo",
-];
+  ambilKaryawan,
+  ambilMeeting,
+  simpanMeeting,
+} from "../../api/meetingApi";
+import { rute, ruteSekretaris } from "../../router/rute";
 
 function formKosong() {
   return {
@@ -37,10 +22,13 @@ function formKosong() {
     tanggalISO: "",
     jamMulai: "",
     jamSelesai: "",
+    jenisMeeting: "offline",
     lokasi: "",
+    linkMeeting: "",
     agenda: "",
-    daftarPeserta: [],
-    status: "Dijadwalkan",
+    daftarPesertaIds: [],
+    statusApi: "terjadwal",
+    catatan: "",
   };
 }
 
@@ -50,10 +38,13 @@ function formDariMeeting(meeting) {
     tanggalISO: meeting.tanggalISO,
     jamMulai: meeting.jamMulai,
     jamSelesai: meeting.jamSelesai,
-    lokasi: meeting.lokasi,
+    jenisMeeting: meeting.jenisMeeting,
+    lokasi: meeting.location || "",
+    linkMeeting: meeting.linkMeeting || "",
     agenda: meeting.agenda.join("\n"),
-    daftarPeserta: [...meeting.daftarPeserta],
-    status: meeting.status,
+    daftarPesertaIds: [...meeting.daftarPesertaIds],
+    statusApi: meeting.statusApi,
+    catatan: meeting.catatan,
   };
 }
 
@@ -84,21 +75,46 @@ function Field({ label, htmlFor, children }) {
 function FormMeetingSekretarisView() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const meeting = useMemo(
-    () =>
-      id
-        ? ambilMeetingSekretaris().find(
-            (item) => String(item.id) === String(id),
-          )
-        : null,
-    [id],
-  );
-  const [form, setForm] = useState(() =>
-    meeting ? formDariMeeting(meeting) : formKosong(),
-  );
+  const location = useLocation();
+  const basePath = location.pathname.startsWith(rute.monitoringMeeting)
+    ? rute.monitoringMeeting
+    : ruteSekretaris.meeting;
+  const [meeting, setMeeting] = useState(null);
+  const [karyawan, setKaryawan] = useState([]);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [form, setForm] = useState(formKosong);
   const [pesertaDipilih, setPesertaDipilih] = useState("");
   const [pesanError, setPesanError] = useState("");
   const isEdit = Boolean(id);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function muatForm() {
+      setSedangMemuat(true);
+      try {
+        const [daftarKaryawan, dataMeeting] = await Promise.all([
+          ambilKaryawan({ signal: controller.signal }),
+          id ? ambilMeeting(id, { signal: controller.signal }) : null,
+        ]);
+        if (controller.signal.aborted) return;
+        setKaryawan(daftarKaryawan);
+        setMeeting(dataMeeting);
+        if (dataMeeting) setForm(formDariMeeting(dataMeeting));
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setPesanError(
+            error instanceof Error
+              ? error.message
+              : "Data form meeting tidak dapat dimuat.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      }
+    }
+    muatForm();
+    return () => controller.abort();
+  }, [id]);
 
   const ubahField = (field) => (event) => {
     setForm((sebelumnya) => ({ ...sebelumnya, [field]: event.target.value }));
@@ -106,68 +122,55 @@ function FormMeetingSekretarisView() {
   };
 
   const tambahPeserta = () => {
-    if (!pesertaDipilih || form.daftarPeserta.includes(pesertaDipilih)) return;
+    const userId = Number(pesertaDipilih);
+    if (!userId || form.daftarPesertaIds.includes(userId)) return;
     setForm((sebelumnya) => ({
       ...sebelumnya,
-      daftarPeserta: [...sebelumnya.daftarPeserta, pesertaDipilih],
+      daftarPesertaIds: [...sebelumnya.daftarPesertaIds, userId],
     }));
     setPesertaDipilih("");
   };
 
-  const hapusPeserta = (nama) => {
+  const hapusPeserta = (userId) => {
     setForm((sebelumnya) => ({
       ...sebelumnya,
-      daftarPeserta: sebelumnya.daftarPeserta.filter(
-        (peserta) => peserta !== nama,
+      daftarPesertaIds: sebelumnya.daftarPesertaIds.filter(
+        (idPeserta) => idPeserta !== userId,
       ),
     }));
   };
 
-  const simpan = (event) => {
+  const simpan = async (event) => {
     event.preventDefault();
     if (
       !form.judul.trim() ||
       !form.tanggalISO ||
       !form.jamMulai ||
       !form.jamSelesai ||
-      !form.lokasi.trim()
+      form.jamSelesai <= form.jamMulai ||
+      (form.jenisMeeting === "offline" && !form.lokasi.trim()) ||
+      (form.jenisMeeting === "online" && !form.linkMeeting.trim())
     ) {
-      setPesanError("Lengkapi judul, tanggal, jam, dan lokasi meeting.");
+      setPesanError(
+        "Lengkapi judul, tanggal, waktu, dan lokasi atau link meeting yang sesuai.",
+      );
       return;
     }
 
-    const daftar = ambilMeetingSekretaris();
-    const idMeeting =
-      meeting?.id ??
-      (daftar.length
-        ? Math.max(...daftar.map((item) => Number(item.id))) + 1
-        : 1);
-    const kode =
-      meeting?.kode ?? `M-${String(idMeeting + 10).padStart(3, "0")}`;
-    const tanggalLengkap = formatTanggalMeeting(form.tanggalISO);
-    const [tanggal, bulan] = tanggalLengkap.split(" ");
-
     try {
-      simpanMeetingSekretaris({
-        ...meeting,
-        id: idMeeting,
-        judul: form.judul.trim(),
-        kode,
-        tanggal,
-        bulan,
-        tanggalISO: form.tanggalISO,
-        tanggalLengkap,
-        jamMulai: form.jamMulai,
-        jamSelesai: form.jamSelesai,
-        waktu: `${form.jamMulai}–${form.jamSelesai}`,
-        lokasi: form.lokasi.trim(),
+      await simpanMeeting({
+        ...form,
         agenda: form.agenda
           .split("\n")
           .map((item) => item.trim())
           .filter(Boolean),
-        daftarPeserta: form.daftarPeserta,
-        peserta: form.daftarPeserta.length,
-        status: form.status,
+      }, id);
+      navigate(basePath, {
+        state: {
+          meetingNotification: isEdit
+            ? "Meeting berhasil diperbarui."
+            : "Meeting berhasil dibuat.",
+        },
       });
     } catch (error) {
       setPesanError(
@@ -175,33 +178,40 @@ function FormMeetingSekretarisView() {
           ? `Meeting tidak dapat disimpan: ${error.message}`
           : "Meeting tidak dapat disimpan.",
       );
-      return;
     }
-    navigate(ruteSekretaris.meeting);
   };
+
+  if (sedangMemuat) {
+    return <Typography role="status">Memuat data meeting...</Typography>;
+  }
 
   if (isEdit && !meeting) {
     return (
       <Box sx={{ p: 3 }}>
         <Typography component="h1" sx={{ fontSize: 20, fontWeight: 700 }}>
-          Meeting tidak ditemukan
+          {pesanError || "Meeting tidak ditemukan"}
         </Typography>
-        <Button onClick={() => navigate(ruteSekretaris.meeting)}>
+        <Button onClick={() => navigate(basePath)}>
           Kembali ke daftar meeting
         </Button>
       </Box>
     );
   }
 
-  const opsiPeserta = DAFTAR_KARYAWAN.filter(
-    (nama) => !form.daftarPeserta.includes(nama),
+  const opsiPeserta = karyawan.filter(
+    (employee) => !form.daftarPesertaIds.includes(employee.id),
   );
+  const namaPeserta = form.daftarPesertaIds
+    .map((participantId) =>
+      karyawan.find((employee) => employee.id === participantId),
+    )
+    .filter(Boolean);
 
   return (
     <Box>
       <Button
         startIcon={<ArrowBackIcon />}
-        onClick={() => navigate(ruteSekretaris.meeting)}
+        onClick={() => navigate(basePath)}
         sx={{ mb: 1.5, px: 0, color: WARNA.teksRedup }}
       >
         Kembali ke daftar meeting
@@ -287,16 +297,59 @@ function FormMeetingSekretarisView() {
                 />
               </Field>
             </Box>
-            <Field label="Lokasi" htmlFor="meeting-location">
+            <Field label="Jenis meeting" htmlFor="meeting-type">
               <TextField
-                id="meeting-location"
+                id="meeting-type"
+                select
                 size="small"
-                value={form.lokasi}
-                onChange={ubahField("lokasi")}
-                placeholder="Ruang Rapat Utama"
-                required
+                value={form.jenisMeeting}
+                onChange={ubahField("jenisMeeting")}
                 fullWidth
-              />
+              >
+                <MenuItem value="offline">Offline</MenuItem>
+                <MenuItem value="online">Online</MenuItem>
+              </TextField>
+            </Field>
+            {form.jenisMeeting === "offline" ? (
+              <Field label="Lokasi" htmlFor="meeting-location">
+                <TextField
+                  id="meeting-location"
+                  size="small"
+                  value={form.lokasi}
+                  onChange={ubahField("lokasi")}
+                  placeholder="Ruang Rapat Utama"
+                  required
+                  fullWidth
+                />
+              </Field>
+            ) : (
+              <Field label="Link meeting" htmlFor="meeting-link">
+                <TextField
+                  id="meeting-link"
+                  type="url"
+                  size="small"
+                  value={form.linkMeeting}
+                  onChange={ubahField("linkMeeting")}
+                  placeholder="https://..."
+                  required
+                  fullWidth
+                />
+              </Field>
+            )}
+            <Field label="Status meeting" htmlFor="meeting-status">
+              <TextField
+                id="meeting-status"
+                select
+                size="small"
+                value={form.statusApi}
+                onChange={ubahField("statusApi")}
+                fullWidth
+              >
+                <MenuItem value="terjadwal">Terjadwal</MenuItem>
+                <MenuItem value="berlangsung">Berlangsung</MenuItem>
+                <MenuItem value="selesai">Selesai</MenuItem>
+                <MenuItem value="dibatalkan">Dibatalkan</MenuItem>
+              </TextField>
             </Field>
             <Field label="Agenda" htmlFor="meeting-agenda">
               <TextField
@@ -309,6 +362,17 @@ function FormMeetingSekretarisView() {
                 placeholder={
                   "1. Capaian proyek kuartal ketiga\n2. Kendala dan kebutuhan sumber daya\n3. Rencana kuartal keempat"
                 }
+                fullWidth
+              />
+            </Field>
+            <Field label="Catatan" htmlFor="meeting-notes">
+              <TextField
+                id="meeting-notes"
+                multiline
+                minRows={2}
+                size="small"
+                value={form.catatan}
+                onChange={ubahField("catatan")}
                 fullWidth
               />
             </Field>
@@ -329,7 +393,7 @@ function FormMeetingSekretarisView() {
               <Button
                 type="button"
                 variant="outlined"
-                onClick={() => navigate(ruteSekretaris.meeting)}
+                onClick={() => navigate(basePath)}
               >
                 Batal
               </Button>
@@ -356,13 +420,13 @@ function FormMeetingSekretarisView() {
               Peserta
             </Typography>
             <Typography sx={{ color: WARNA.teksRedup, fontSize: 11 }}>
-              {form.daftarPeserta.length} orang
+              {namaPeserta.length} orang
             </Typography>
           </Box>
           <Box>
-            {form.daftarPeserta.map((nama) => (
+            {namaPeserta.map((employee) => (
               <Box
-                key={nama}
+                key={employee.id}
                 sx={{
                   py: 0.75,
                   display: "flex",
@@ -381,14 +445,16 @@ function FormMeetingSekretarisView() {
                     fontWeight: 700,
                   }}
                 >
-                  {inisial(nama)}
+                  {inisial(employee.nama)}
                 </Avatar>
-                <Typography sx={{ flex: 1, fontSize: 12 }}>{nama}</Typography>
+                <Typography sx={{ flex: 1, fontSize: 12 }}>
+                  {employee.nama}
+                </Typography>
                 <Button
                   type="button"
                   size="small"
-                  onClick={() => hapusPeserta(nama)}
-                  aria-label={`Hapus ${nama}`}
+                  onClick={() => hapusPeserta(employee.id)}
+                  aria-label={`Hapus ${employee.nama}`}
                 >
                   Hapus
                 </Button>
@@ -414,9 +480,9 @@ function FormMeetingSekretarisView() {
               fullWidth
             >
               <MenuItem value="">Pilih karyawan</MenuItem>
-              {opsiPeserta.map((nama) => (
-                <MenuItem key={nama} value={nama}>
-                  {nama}
+              {opsiPeserta.map((employee) => (
+                <MenuItem key={employee.id} value={employee.id}>
+                  {employee.nama}
                 </MenuItem>
               ))}
             </TextField>

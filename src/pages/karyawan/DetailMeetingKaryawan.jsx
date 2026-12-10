@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DescriptionIcon from "@mui/icons-material/Description";
 import DownloadIcon from "@mui/icons-material/Download";
@@ -19,10 +19,9 @@ import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import {
   useNavigate,
-  useOutletContext,
   useParams,
 } from "react-router-dom";
-import { ambilJadwalMeetingKaryawan } from "../../data/karyawan";
+import { ambilMeeting } from "../../api/meetingApi";
 import { ruteKaryawan } from "../../router/rute";
 import { WARNA } from "../../theme/sipemaTheme";
 import { animasiMasuk } from "../../theme/animasi";
@@ -124,11 +123,39 @@ function BarisLampiran({ file, mode = "lihat" }) {
 export default function DetailMeetingKaryawan() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { namaUser = "Budi Santoso" } = useOutletContext() || {};
   const [tabAktif, setTabAktif] = useState(2);
-  const meeting = ambilJadwalMeetingKaryawan(namaUser).find(
-    (item) => String(item.id) === String(id),
-  );
+  const [meeting, setMeeting] = useState(null);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [pesanError, setPesanError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSedangMemuat(true);
+    setPesanError("");
+    ambilMeeting(id, { signal: controller.signal })
+      .then(setMeeting)
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPesanError(
+            error instanceof Error
+              ? error.message
+              : "Detail meeting tidak dapat dimuat.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  if (sedangMemuat) {
+    return (
+      <Typography role="status" sx={{ py: 4, color: WARNA.teksRedup }}>
+        Memuat detail meeting...
+      </Typography>
+    );
+  }
 
   if (!meeting) {
     return (
@@ -150,7 +177,7 @@ export default function DetailMeetingKaryawan() {
           Meeting tidak ditemukan
         </Typography>
         <Typography sx={{ mt: 0.5, color: WARNA.teksRedup, fontSize: 12 }}>
-          Data meeting yang diminta tidak tersedia.
+          {pesanError || "Data meeting yang diminta tidak tersedia."}
         </Typography>
         <Button
           onClick={() => navigate(ruteKaryawan.meeting)}

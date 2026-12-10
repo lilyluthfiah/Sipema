@@ -1,14 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
-import Snackbar from "@mui/material/Snackbar";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -17,7 +12,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext, useLocation } from "react-router-dom";
 import { WARNA } from "../../theme/sipemaTheme";
 import { animasiMasuk } from "../../theme/animasi";
 import {
@@ -25,10 +20,8 @@ import {
   ruteSekretaris,
   ubahMeetingSekretarisPath,
 } from "../../router/rute";
-import {
-  ambilMeetingSekretaris,
-  hapusMeetingSekretaris,
-} from "../../data/meetingSekretaris";
+import { ambilMeetings } from "../../api/meetingApi";
+import Snackbar from "@mui/material/Snackbar";
 
 /* ========================================
    ICON (SVG inline, konsisten dengan SIPEMA)
@@ -91,25 +84,6 @@ function IkonTambah() {
   );
 }
 
-function IkonHapus() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    </svg>
-  );
-}
-
 function IkonKalender() {
   return (
     <svg
@@ -135,7 +109,13 @@ function IkonKalender() {
    KONSTANTA & OPSI
    ======================================== */
 
-const OPSI_STATUS = ["Semua status", "Dijadwalkan", "Selesai"];
+const OPSI_STATUS = [
+  "Semua status",
+  "Dijadwalkan",
+  "Berlangsung",
+  "Selesai",
+  "Dibatalkan",
+];
 
 /* ========================================
    STYLE OBJECTS (MUI sx tokens)
@@ -218,18 +198,6 @@ const gayaTombolBatal = {
   "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
 };
 
-const gayaTombolBahaya = {
-  padding: "10px 16px",
-  minHeight: 0,
-  border: 0,
-  borderRadius: "9px",
-  backgroundColor: WARNA.bahaya,
-  color: "#ffffff",
-  fontSize: 12,
-  fontWeight: 700,
-  "&:hover": { backgroundColor: "#a93a45" },
-};
-
 const gayaCari = {
   width: "100%",
   maxWidth: "280px",
@@ -296,24 +264,6 @@ const gayaTombolAksi = {
   "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
 };
 
-const gayaTombolHapus = {
-  flexShrink: 0,
-  padding: "6px 12px",
-  minHeight: 0,
-  border: `1px solid ${WARNA.garisHalus}`,
-  borderRadius: "8px",
-  backgroundColor: "#ffffff",
-  color: "#746482",
-  fontSize: 11,
-  fontWeight: 600,
-  "&:hover": {
-    backgroundColor: WARNA.bahayaSoft,
-    borderColor: WARNA.bahayaGaris,
-    color: WARNA.bahaya,
-  },
-  "&:focus-visible": { outline: "2px solid #c1444f", outlineOffset: 2 },
-};
-
 const gayaTabel = {
   width: "100%",
   minWidth: 680,
@@ -378,123 +328,63 @@ function BadgeStatus({ status }) {
 }
 
 /* ========================================
-   DIALOG KONFIRMASI HAPUS
-   ======================================== */
-
-function DialogHapusMeeting({ konfirmasiHapus, onBatal, onKonfirmasi }) {
-  return (
-    <Dialog
-      open={Boolean(konfirmasiHapus)}
-      onClose={onBatal}
-      maxWidth="xs"
-      fullWidth
-      slotProps={{
-        paper: {
-          sx: {
-            width: "100%",
-            maxWidth: 380,
-            padding: "24px",
-            border: `1px solid ${WARNA.garis}`,
-            borderRadius: "16px",
-            backgroundColor: "#ffffff",
-            boxShadow: "0 22px 60px rgba(30, 20, 48, 0.22)",
-            textAlign: "center",
-          },
-        },
-      }}
-    >
-      <Box
-        sx={{
-          width: 46,
-          height: 46,
-          margin: "0 auto 14px",
-          display: "grid",
-          placeItems: "center",
-          borderRadius: "14px",
-          backgroundColor: WARNA.bahayaSoft,
-          color: WARNA.bahaya,
-        }}
-      >
-        <IkonHapus />
-      </Box>
-      <DialogTitle
-        sx={{
-          padding: 0,
-          color: "#302040",
-          fontSize: 16,
-          fontWeight: 700,
-          lineHeight: 1.4,
-        }}
-      >
-        Hapus meeting?
-      </DialogTitle>
-      <DialogContent sx={{ padding: 0 }}>
-        <Typography
-          component="p"
-          sx={{
-            margin: "10px 0 20px",
-            color: WARNA.teksRedup,
-            fontSize: 12,
-            lineHeight: 1.6,
-          }}
-        >
-          Data meeting <strong>{konfirmasiHapus?.judul}</strong> (
-          {konfirmasiHapus?.kode}) akan dihapus dari jadwal meeting.
-        </Typography>
-      </DialogContent>
-      <DialogActions sx={{ padding: 0, justifyContent: "center", gap: "10px" }}>
-        <Button
-          variant="outlined"
-          disableElevation
-          onClick={onBatal}
-          sx={gayaTombolBatal}
-        >
-          Batal
-        </Button>
-        <Button
-          variant="contained"
-          disableElevation
-          onClick={onKonfirmasi}
-          sx={gayaTombolBahaya}
-        >
-          Hapus meeting
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-/* ========================================
    HALAMAN UTAMA: DAFTAR MEETING SEKRETARIS
    ======================================== */
 
 export default function DaftarMeetingSekretaris() {
   const navigate = useNavigate();
+  const location = useLocation();
   const outletCtx = useOutletContext();
   const mounted = outletCtx?.mounted ?? true;
 
-  const [daftarMeeting, setDaftarMeeting] = useState(ambilMeetingSekretaris);
+  const [daftarMeeting, setDaftarMeeting] = useState([]);
   const [cari, setCari] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua status");
-  const [konfirmasiHapus, setKonfirmasiHapus] = useState(null);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [pesanError, setPesanError] = useState("");
   const [notifikasi, setNotifikasi] = useState("");
 
-  // Fungsionalitas Search & Filter
-  const daftarTersaring = useMemo(() => {
-    const q = cari.trim().toLowerCase();
-    return daftarMeeting.filter((item) => {
-      const cocokCari =
-        !q ||
-        item.judul.toLowerCase().includes(q) ||
-        item.kode.toLowerCase().includes(q) ||
-        item.lokasi.toLowerCase().includes(q);
+  useEffect(() => {
+    const message = location.state?.meetingNotification;
+    if (!message) return;
+    setNotifikasi(message);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
 
-      const cocokStatus =
-        statusFilter === "Semua status" || item.status === statusFilter;
-
-      return cocokCari && cocokStatus;
-    });
-  }, [daftarMeeting, cari, statusFilter]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const statusApi = {
+      Dijadwalkan: "terjadwal",
+      Berlangsung: "berlangsung",
+      Selesai: "selesai",
+      Dibatalkan: "dibatalkan",
+    }[statusFilter];
+    const timer = window.setTimeout(async () => {
+      setSedangMemuat(true);
+      setPesanError("");
+      try {
+        const meetings = await ambilMeetings(
+          { search: cari.trim(), status: statusApi },
+          { signal: controller.signal },
+        );
+        setDaftarMeeting(meetings);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setPesanError(
+            error instanceof Error
+              ? error.message
+              : "Data meeting tidak dapat dimuat.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cari, statusFilter]);
 
   const bukaTambah = () => {
     navigate(ruteSekretaris.meetingBaru);
@@ -502,24 +392,6 @@ export default function DaftarMeetingSekretaris() {
 
   const bukaUbah = (item) => {
     navigate(ubahMeetingSekretarisPath(item.id));
-  };
-
-  const handleKonfirmasiHapus = () => {
-    if (!konfirmasiHapus) return;
-    try {
-      hapusMeetingSekretaris(konfirmasiHapus.id);
-      setDaftarMeeting((prev) =>
-        prev.filter((item) => item.id !== konfirmasiHapus.id)
-      );
-      setNotifikasi(`Meeting "${konfirmasiHapus.judul}" berhasil dihapus.`);
-    } catch (error) {
-      setNotifikasi(
-        error instanceof Error
-          ? `Meeting tidak dapat dihapus: ${error.message}`
-          : "Meeting tidak dapat dihapus.",
-      );
-    }
-    setKonfirmasiHapus(null);
   };
 
   // Tampilkan tabel utama
@@ -604,7 +476,7 @@ export default function DaftarMeetingSekretaris() {
             </TextField>
 
             <Chip
-              label={`${daftarTersaring.length} meeting`}
+              label={`${daftarMeeting.length} meeting`}
               variant="outlined"
               sx={gayaBadgeTotal}
             />
@@ -612,7 +484,15 @@ export default function DaftarMeetingSekretaris() {
         </Box>
 
         {/* TABEL ATAU EMPTY STATE */}
-        {daftarTersaring.length === 0 ? (
+        {pesanError ? (
+          <Typography role="alert" sx={{ py: 4, color: WARNA.bahaya, textAlign: "center", fontSize: 13 }}>
+            {pesanError}
+          </Typography>
+        ) : sedangMemuat ? (
+          <Typography role="status" sx={{ py: 4, color: WARNA.teksRedup, textAlign: "center", fontSize: 13 }}>
+            Memuat data meeting...
+          </Typography>
+        ) : daftarMeeting.length === 0 ? (
           <Box
             sx={{
               padding: "48px 20px",
@@ -655,8 +535,9 @@ export default function DaftarMeetingSekretaris() {
                 marginBottom: "16px",
               }}
             >
-              Tidak ada jadwal meeting yang cocok dengan kata kunci &ldquo;{cari}&rdquo;
-              {statusFilter !== "Semua status" ? ` dan status "${statusFilter}"` : ""}.
+              {cari || statusFilter !== "Semua status"
+                ? `Tidak ada jadwal meeting yang cocok dengan pencarian atau filter.`
+                : "Belum ada data meeting."}
             </Typography>
             {(cari || statusFilter !== "Semua status") && (
               <Button
@@ -686,7 +567,7 @@ export default function DaftarMeetingSekretaris() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {daftarTersaring.map((meeting) => (
+                {daftarMeeting.map((meeting) => (
                   <TableRow key={meeting.id}>
                     {/* KOLOM MEETING */}
                     <TableCell>
@@ -786,14 +667,6 @@ export default function DaftarMeetingSekretaris() {
                         >
                           Ubah
                         </Button>
-                        <Button
-                          variant="outlined"
-                          disableElevation
-                          onClick={() => setKonfirmasiHapus(meeting)}
-                          sx={gayaTombolHapus}
-                        >
-                          Hapus
-                        </Button>
                       </Box>
                     </TableCell>
                   </TableRow>
@@ -803,38 +676,11 @@ export default function DaftarMeetingSekretaris() {
           </TableContainer>
         )}
       </Box>
-
-      {/* DIALOG KONFIRMASI HAPUS */}
-      <DialogHapusMeeting
-        konfirmasiHapus={konfirmasiHapus}
-        onBatal={() => setKonfirmasiHapus(null)}
-        onKonfirmasi={handleKonfirmasiHapus}
-      />
-
-      {/* SNACKBAR NOTIFIKASI */}
       <Snackbar
         open={Boolean(notifikasi)}
-        autoHideDuration={2600}
+        autoHideDuration={3000}
+        message={notifikasi}
         onClose={() => setNotifikasi("")}
-        message={
-          <Box
-            component="span"
-            sx={{ display: "flex", alignItems: "center", gap: "9px" }}
-          >
-            <Box
-              component="span"
-              sx={{
-                width: 8,
-                height: 8,
-                flexShrink: 0,
-                borderRadius: "50%",
-                backgroundColor: WARNA.ungu,
-                boxShadow: "0 0 0 3px rgba(109, 40, 217, 0.12)",
-              }}
-            />
-            {notifikasi}
-          </Box>
-        }
       />
     </>
   );
