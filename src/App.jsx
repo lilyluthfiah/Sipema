@@ -19,6 +19,7 @@ import DetailMeetingSekretaris from "./pages/sekretaris/DetailMeetingSekretaris"
 import TindakLanjutSekretaris from "./pages/sekretaris/TindakLanjutSekretaris";
 import FormTindakLanjutSekretaris from "./pages/sekretaris/FormTindakLanjutSekretaris";
 import DetailTindakLanjutSekretaris from "./pages/sekretaris/DetailTindakLanjutSekretaris";
+import HalamanSekretarisPlaceholder from "./pages/sekretaris/HalamanSekretarisPlaceholder";
 import DashboardKaryawan from "./pages/karyawan/DashboardKaryawan";
 import BerandaKaryawan from "./pages/karyawan/BerandaKaryawan";
 import JadwalMeetingKaryawan from "./pages/karyawan/JadwalMeetingKaryawan";
@@ -109,10 +110,13 @@ function App() {
             <Route path="meeting/baru" element={<FormMeetingSekretaris />} />
             <Route path="meeting/:id/ubah" element={<FormMeetingSekretaris />} />
             <Route path="meeting/:id" element={<DetailMeetingSekretaris />} />
+            <Route path="notulen" element={<HalamanSekretarisPlaceholder />} />
             <Route path="tindak-lanjut" element={<TindakLanjutSekretaris />} />
             <Route path="tindak-lanjut/baru" element={<FormTindakLanjutSekretaris />} />
             <Route path="tindak-lanjut/:id/ubah" element={<FormTindakLanjutSekretaris />} />
             <Route path="tindak-lanjut/:id" element={<DetailTindakLanjutSekretaris />} />
+            <Route path="dokumentasi" element={<HalamanSekretarisPlaceholder />} />
+            <Route path="laporan" element={<HalamanSekretarisPlaceholder />} />
           </Route>
 
           <Route

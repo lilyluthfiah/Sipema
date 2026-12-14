@@ -22,10 +22,13 @@ export const ruteSekretaris = {
   meeting: "/sekretaris/meeting",
   meetingBaru: "/sekretaris/meeting/baru",
   detailMeeting: "/sekretaris/meeting/:id",
+  notulen: "/sekretaris/notulen",
   tindakLanjut: "/sekretaris/tindak-lanjut",
   tindakLanjutBaru: "/sekretaris/tindak-lanjut/baru",
   detailTindakLanjut: "/sekretaris/tindak-lanjut/:id",
   ubahTindakLanjut: "/sekretaris/tindak-lanjut/:id/ubah",
+  dokumentasi: "/sekretaris/dokumentasi",
+  laporan: "/sekretaris/laporan",
 };
 
 export const ruteKaryawan = {
@@ -50,8 +53,11 @@ export const menuNavigasi = [
 /* Urutan & isi menu sidebar Sekretaris. */
 export const menuNavigasiSekretaris = [
   { nama: "Beranda", path: ruteSekretaris.beranda },
-  { nama: "Meeting", path: ruteSekretaris.meeting },
+  { nama: "Jadwal Meeting", path: ruteSekretaris.meeting },
+  { nama: "Notulen Meeting", path: ruteSekretaris.notulen },
   { nama: "Tindak lanjut", path: ruteSekretaris.tindakLanjut },
+  { nama: "Dokumentasi", path: ruteSekretaris.dokumentasi },
+  { nama: "Laporan", path: ruteSekretaris.laporan },
 ];
 
 export const menuNavigasiKaryawan = [
