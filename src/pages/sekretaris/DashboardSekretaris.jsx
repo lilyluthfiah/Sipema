@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Drawer from "@mui/material/Drawer";
@@ -234,7 +234,7 @@ export default function DashboardSekretaris() {
   const location = useLocation();
   const { logout, pengguna } = useAuth();
 
-  const muatMeetings = useCallback(async () => {
+  const muatMeetings = async () => {
     const controller = new AbortController();
     setSedangMemuat(true);
     setPesanError("");
@@ -247,11 +247,26 @@ export default function DashboardSekretaris() {
     } finally {
       if (!controller.signal.aborted) setSedangMemuat(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
-    muatMeetings();
-  }, [muatMeetings]);
+    const controller = new AbortController();
+    ambilMeetings({}, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setMeetings(data);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPesanError(
+            error instanceof Error ? error.message : "Data meeting tidak dapat dimuat.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   const tema = useMemo(() => buatTema(mode), [mode]);
   const namaUser = pengguna?.nama || pengguna?.username || "Sekretaris";
