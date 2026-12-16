@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -13,6 +13,7 @@ import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import { useAuth } from "../../auth/AuthContext";
 import { detailMeetingKaryawanPath, ruteKaryawan } from "../../router/rute";
+import { ambilTindakLanjut } from "../../api/followUpApi";
 
 const NAMA_HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const NAMA_BULAN = [
@@ -227,8 +228,37 @@ export default function BerandaKaryawan() {
   const pesanError = outletContext?.pesanError;
   const muatMeetings = outletContext?.muatMeetings;
   const [todayISO] = useState(() => formatTanggalISO(new Date()));
+  const [tindakLanjut, setTindakLanjut] = useState([]);
+  const [tindakLanjutLoading, setTindakLanjutLoading] = useState(true);
+  const [tindakLanjutError, setTindakLanjutError] = useState("");
+  const [reloadTindakLanjut, setReloadTindakLanjut] = useState(0);
   const namaUser = pengguna?.nama || pengguna?.username || "Karyawan";
 
+  useEffect(() => {
+    const controller = new AbortController();
+    setTindakLanjutLoading(true);
+    setTindakLanjutError("");
+    ambilTindakLanjut({ signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setTindakLanjut(data);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setTindakLanjutError(error instanceof Error ? error.message : "Data tindak lanjut tidak dapat dimuat.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTindakLanjutLoading(false);
+      });
+    return () => controller.abort();
+  }, [reloadTindakLanjut]);
+
+  const tindakLanjutBelumSelesai = tindakLanjut.filter(
+    (item) => item.statusApi !== "selesai",
+  );
+  const tindakLanjutSelesai = tindakLanjut.filter(
+    (item) => item.statusApi === "selesai",
+  );
   const meetingMendatang = useMemo(
     () =>
       meetings
@@ -260,17 +290,21 @@ export default function BerandaKaryawan() {
     },
     {
       judul: "Tindak Lanjut Belum Selesai",
-      nilai: "-",
-      keterangan: "Belum terhubung ke backend",
+      nilai: tindakLanjutBelumSelesai.length,
+      keterangan: "Tugas yang belum berstatus selesai",
       icon: <ChecklistOutlinedIcon />,
       tujuan: ruteKaryawan.tindakLanjut,
+      loading: tindakLanjutLoading,
+      error: tindakLanjutError,
     },
     {
       judul: "Tindak Lanjut Selesai",
-      nilai: "-",
-      keterangan: "Belum terhubung ke backend",
+      nilai: tindakLanjutSelesai.length,
+      keterangan: "Tugas berstatus selesai",
       icon: <ChecklistOutlinedIcon />,
       tujuan: ruteKaryawan.tindakLanjut,
+      loading: tindakLanjutLoading,
+      error: tindakLanjutError,
     },
   ];
 
@@ -289,6 +323,14 @@ export default function BerandaKaryawan() {
         <Box role="alert" sx={{ mb: 3, p: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, border: "1px solid", borderColor: "error.main", borderRadius: 2, bgcolor: "background.paper" }}>
           <Typography sx={{ color: "error.main", fontSize: 12 }}>{pesanError}</Typography>
           <Button variant="outlined" onClick={muatMeetings} sx={{ minHeight: 44, flexShrink: 0 }}>
+            Coba lagi
+          </Button>
+        </Box>
+      )}
+      {tindakLanjutError && (
+        <Box role="alert" sx={{ mb: 3, p: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, border: "1px solid", borderColor: "error.main", borderRadius: 2, bgcolor: "background.paper" }}>
+          <Typography sx={{ color: "error.main", fontSize: 12 }}>{tindakLanjutError}</Typography>
+          <Button variant="outlined" onClick={() => setReloadTindakLanjut((nilai) => nilai + 1)} sx={{ minHeight: 44, flexShrink: 0 }}>
             Coba lagi
           </Button>
         </Box>
@@ -318,7 +360,7 @@ export default function BerandaKaryawan() {
           >
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ color: "text.primary", fontSize: 24, fontWeight: 800, lineHeight: 1 }}>
-                {sedangMemuat ? "-" : item.nilai}
+                {sedangMemuat || item.loading || item.error ? "-" : item.nilai}
               </Typography>
               <Typography sx={{ mt: 1, color: "text.primary", fontSize: 12, fontWeight: 700 }}>{item.judul}</Typography>
               <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 10 }}>{item.keterangan}</Typography>
@@ -364,9 +406,35 @@ export default function BerandaKaryawan() {
             )}
           </Panel>
           <Panel title="Tindak Lanjut Saya" action="Lihat Semua" onAction={() => navigate(ruteKaryawan.tindakLanjut)}>
-            <Typography sx={{ py: 3, textAlign: "center", color: "text.secondary", fontSize: 12 }}>
-              Tindak lanjut belum terhubung ke backend.
-            </Typography>
+            {tindakLanjutLoading ? (
+              <Typography role="status" sx={{ py: 3, textAlign: "center", color: "text.secondary", fontSize: 12 }}>
+                Memuat tindak lanjut...
+              </Typography>
+            ) : tindakLanjutError ? (
+              <Typography role="alert" sx={{ py: 3, textAlign: "center", color: "error.main", fontSize: 12 }}>
+                Data tindak lanjut tidak dapat dimuat.
+              </Typography>
+            ) : tindakLanjut.length === 0 ? (
+              <Typography sx={{ py: 3, textAlign: "center", color: "text.secondary", fontSize: 12 }}>
+                Belum ada tindak lanjut yang ditugaskan kepada Anda.
+              </Typography>
+            ) : (
+              <Box sx={{ display: "grid", gap: 1 }}>
+                {tindakLanjut.slice(0, 5).map((item) => (
+                  <Box key={item.id} sx={{ p: 1.25, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ color: "text.primary", fontSize: 12, fontWeight: 700, lineHeight: 1.4 }}>{item.judul}</Typography>
+                      <Typography sx={{ mt: 0.35, color: "text.secondary", fontSize: 10 }}>
+                        {item.tenggat} · {item.status}
+                      </Typography>
+                    </Box>
+                    <Button variant="outlined" onClick={() => navigate(`${ruteKaryawan.tindakLanjut}/${item.id}`)} sx={{ minHeight: 44, flexShrink: 0, borderColor: "divider", color: "text.primary" }}>
+                      Detail
+                    </Button>
+                  </Box>
+                ))}
+              </Box>
+            )}
           </Panel>
           <Panel title="Riwayat Meeting" action="Lihat Semua" onAction={() => navigate(ruteKaryawan.meeting)}>
             {riwayatMeeting.length === 0 ? (

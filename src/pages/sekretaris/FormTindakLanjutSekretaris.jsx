@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Box from "@mui/material/Box";
@@ -11,67 +11,88 @@ import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { ThemeProvider } from "@mui/material/styles";
+import { ambilMeetings, ambilKaryawan } from "../../api/meetingApi";
 import {
-  ambilTindakLanjutSekretarisById,
-  simpanTindakLanjutSekretaris,
-} from "../../data/tindakLanjutSekretaris";
+  ambilTindakLanjutById,
+  simpanTindakLanjut,
+} from "../../api/followUpApi";
 import { ruteSekretaris } from "../../router/rute";
 import { sipemaTheme, WARNA } from "../../theme/sipemaTheme";
 
-const daftarMeeting = [
-  "M-013 Koordinasi Anggaran 2027",
-  "M-012 Evaluasi Modul Absensi",
-  "M-011 Persiapan SOP Cuti",
-];
-
-const daftarPIC = [
-  "Budi Santoso, Teknologi Informasi",
-  "Agus Pratama, Keuangan",
-  "Siti Rahmawati, SDM",
-];
-
-const keputusanNotulen = [
-  { name: "pilihan1", label: "Divisi IT menyusun ulang alokasi sisa anggaran 2026." },
-  { name: "pilihan2", label: "Usulan anggaran 2027 diserahkan paling lambat 14 Oktober 2026." },
-  { name: "pilihan3", label: "Rekap vendor dikirim ke Keuangan sebelum 9 Oktober 2026." },
-];
+function tanggalHariIni() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 export default function FormTindakLanjutSekretaris() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const dataAwal = id ? ambilTindakLanjutSekretarisById(id) : null;
   const isEdit = Boolean(id);
-  const [meeting, setMeeting] = useState(dataAwal?.meeting ?? daftarMeeting[0]);
-  const [tindakLanjut, setTindakLanjut] = useState(
-    dataAwal?.judul ?? "Susun revisi alokasi sisa anggaran 2026 divisi IT",
-  );
-  const [pic, setPic] = useState(dataAwal?.pic ?? daftarPIC[0]);
-  const [tenggat, setTenggat] = useState(dataAwal?.tenggat ?? "2026-10-14");
-  const [keputusan, setKeputusan] = useState(() => {
-    const pilihanTersimpan = dataAwal?.keputusan ?? [];
-    return {
-      pilihan1: dataAwal
-        ? pilihanTersimpan.includes(keputusanNotulen[0].label)
-        : true,
-      pilihan2: pilihanTersimpan.includes(keputusanNotulen[1].label),
-      pilihan3: pilihanTersimpan.includes(keputusanNotulen[2].label),
-    };
-  });
+  const [meetings, setMeetings] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [dataAwal, setDataAwal] = useState(null);
+  const [meeting, setMeeting] = useState("");
+  const [tindakLanjut, setTindakLanjut] = useState("");
+  const [pic, setPic] = useState("");
+  const [tenggat, setTenggat] = useState(tanggalHariIni);
+  const [keputusan, setKeputusan] = useState([]);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [sedangMenyimpan, setSedangMenyimpan] = useState(false);
   const [pesanError, setPesanError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function muatForm() {
+      setSedangMemuat(true);
+      setPesanError("");
+      try {
+        const [daftarMeeting, daftarKaryawan, dataTindakLanjut] = await Promise.all([
+          ambilMeetings({}, { signal: controller.signal }),
+          ambilKaryawan({ signal: controller.signal }),
+          id ? ambilTindakLanjutById(id, { signal: controller.signal }) : null,
+        ]);
+        if (controller.signal.aborted) return;
+        setMeetings(daftarMeeting);
+        setEmployees(daftarKaryawan);
+        setDataAwal(dataTindakLanjut);
+        setMeeting(String(
+          dataTindakLanjut
+            ? dataTindakLanjut.meetingId ?? ""
+            : daftarMeeting[0]?.id ?? "",
+        ));
+        setTindakLanjut(dataTindakLanjut?.judul ?? "");
+        setPic(String(
+          dataTindakLanjut
+            ? dataTindakLanjut.assigneeId ?? ""
+            : daftarKaryawan[0]?.id ?? "",
+        ));
+        setTenggat(dataTindakLanjut?.tenggat ?? tanggalHariIni());
+        setKeputusan(dataTindakLanjut?.keputusan ?? []);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setPesanError(error instanceof Error ? error.message : "Data form tidak dapat dimuat.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      }
+    }
+    muatForm();
+    return () => controller.abort();
+  }, [id]);
 
   const kembaliKeDaftar = () => navigate(ruteSekretaris.tindakLanjut);
 
-  const simpan = (event) => {
+  const simpan = async (event) => {
     event.preventDefault();
+    setSedangMenyimpan(true);
+    setPesanError("");
     try {
-      simpanTindakLanjutSekretaris({
-        meeting,
+      await simpanTindakLanjut({
+        meetingId: meeting,
         judul: tindakLanjut.trim(),
-        pic,
+        assigneeId: pic,
         tenggat,
-        keputusan: keputusanNotulen
-          .filter((item) => keputusan[item.name])
-          .map((item) => item.label),
+        keputusan,
       }, id ?? null);
     } catch (error) {
       setPesanError(
@@ -80,23 +101,34 @@ export default function FormTindakLanjutSekretaris() {
           : "Tindak lanjut tidak dapat disimpan.",
       );
       return;
+    } finally {
+      setSedangMenyimpan(false);
     }
     navigate(ruteSekretaris.tindakLanjut);
   };
 
-  const handleCheckboxChange = (event) => {
-    setKeputusan((current) => ({
-      ...current,
-      [event.target.name]: event.target.checked,
-    }));
+  const meetingTerpilih = meetings.find((item) => String(item.id) === meeting);
+  const pilihanAgenda = meetingTerpilih?.agenda ?? [];
+  const handleKeputusanChange = (item, checked) => {
+    setKeputusan((current) =>
+      checked ? [...current, item] : current.filter((value) => value !== item),
+    );
   };
 
+  if (sedangMemuat) {
+    return (
+      <Box role="status" sx={{ p: 3, color: WARNA.teksRedup }}>
+        Memuat data tindak lanjut...
+      </Box>
+    );
+  }
   if (isEdit && !dataAwal) {
     return (
       <Box sx={{ p: 3 }}>
         <Typography component="h1" sx={{ fontSize: 20, fontWeight: 700 }}>
-          Tindak lanjut tidak ditemukan
+          {pesanError ? "Tindak lanjut tidak dapat dimuat" : "Tindak lanjut tidak ditemukan"}
         </Typography>
+        {pesanError && <Typography role="alert" sx={{ mt: 1 }}>{pesanError}</Typography>}
         <Button onClick={kembaliKeDaftar}>Kembali ke daftar tindak lanjut</Button>
       </Box>
     );
@@ -165,11 +197,16 @@ export default function FormTindakLanjutSekretaris() {
                   fullWidth
                   size="small"
                   value={meeting}
-                  onChange={(event) => setMeeting(event.target.value)}
-                  SelectProps={{ sx: { borderRadius: 2, fontSize: 14 } }}
+                  onChange={(event) => {
+                    setMeeting(event.target.value);
+                    setKeputusan([]);
+                  }}
+                  slotProps={{ select: { sx: { borderRadius: 2, fontSize: 14 } } }}
+                  disabled={meetings.length === 0}
+                  helperText={meetings.length === 0 ? "Belum ada meeting di database." : undefined}
                 >
-                  {daftarMeeting.map((item) => (
-                    <MenuItem key={item} value={item}>{item}</MenuItem>
+                  {meetings.map((item) => (
+                    <MenuItem key={item.id} value={String(item.id)}>{item.kode} {item.judul}</MenuItem>
                   ))}
                 </TextField>
               </Box>
@@ -201,10 +238,12 @@ export default function FormTindakLanjutSekretaris() {
                     size="small"
                     value={pic}
                     onChange={(event) => setPic(event.target.value)}
-                    SelectProps={{ sx: { borderRadius: 2, fontSize: 14 } }}
+                    slotProps={{ select: { sx: { borderRadius: 2, fontSize: 14 } } }}
+                    disabled={employees.length === 0}
+                    helperText={employees.length === 0 ? "Belum ada karyawan aktif di database." : undefined}
                   >
-                    {daftarPIC.map((item) => (
-                      <MenuItem key={item} value={item}>{item}</MenuItem>
+                    {employees.map((employee) => (
+                      <MenuItem key={employee.id} value={String(employee.id)}>{employee.nama}</MenuItem>
                     ))}
                   </TextField>
                   <Typography sx={{ fontSize: 11, color: "#9ca3af", mt: 0.8 }}>
@@ -247,8 +286,12 @@ export default function FormTindakLanjutSekretaris() {
               <Button type="button" onClick={kembaliKeDaftar} variant="outlined">
                 Batal
               </Button>
-              <Button type="submit" variant="contained">
-                {isEdit ? "Simpan perubahan" : "Simpan tindak lanjut"}
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={sedangMenyimpan || !meeting || !pic}
+              >
+                {sedangMenyimpan ? "Menyimpan..." : isEdit ? "Simpan perubahan" : "Simpan tindak lanjut"}
               </Button>
             </Box>
           </Card>
@@ -264,18 +307,18 @@ export default function FormTindakLanjutSekretaris() {
               height: "100%",
             }}
           >
-            <Typography sx={{ fontWeight: 700, fontSize: 15, color: WARNA.teksGelap, mb: 0.5 }}>
-              Keputusan dari notulen
+          <Typography sx={{ fontWeight: 700, fontSize: 15, color: WARNA.teksGelap, mb: 0.5 }}>
+            Agenda terkait meeting
             </Typography>
             <Typography sx={{ fontSize: 12, color: "#6b7280", mb: 2 }}>
-              Pilih keputusan yang ingin dijadikan tindak lanjut.
+            Pilih agenda yang menjadi dasar tindak lanjut.
             </Typography>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-              {keputusanNotulen.map((item) => {
-                const dipilih = keputusan[item.name];
+            {pilihanAgenda.map((item) => {
+              const dipilih = keputusan.includes(item);
                 return (
                   <Box
-                    key={item.name}
+                    key={item}
                     sx={{
                       border: `1px solid ${dipilih ? "#1f2937" : "#e5e7eb"}`,
                       borderRadius: 2,
@@ -288,21 +331,25 @@ export default function FormTindakLanjutSekretaris() {
                       control={
                         <Checkbox
                           checked={dipilih}
-                          onChange={handleCheckboxChange}
-                          name={item.name}
+                          onChange={(event) => handleKeputusanChange(item, event.target.checked)}
                           size="small"
                           sx={{ color: "#9ca3af", "&.Mui-checked": { color: "#1f2937" } }}
                         />
                       }
                       label={
                         <Typography sx={{ fontSize: 13, color: WARNA.teksGelap, fontWeight: 500 }}>
-                          {item.label}
+                          {item}
                         </Typography>
                       }
                     />
                   </Box>
                 );
               })}
+              {pilihanAgenda.length === 0 && (
+                <Typography sx={{ color: "#6b7280", fontSize: 12 }}>
+                  Agenda belum tersedia untuk meeting ini.
+                </Typography>
+              )}
             </Box>
           </Card>
         </Box>

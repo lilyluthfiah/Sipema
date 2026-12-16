@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -20,7 +20,7 @@ import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { ThemeProvider } from "@mui/material/styles";
-import { ambilTindakLanjutSekretaris } from "../../data/tindakLanjutSekretaris";
+import { ambilTindakLanjut } from "../../api/followUpApi";
 import {
   detailTindakLanjutSekretarisPath,
   ruteSekretaris,
@@ -62,11 +62,35 @@ function formatTanggal(tanggal) {
 
 export default function TindakLanjutSekretaris() {
   const navigate = useNavigate();
-  const [daftar] = useState(() => ambilTindakLanjutSekretaris());
+  const [daftar, setDaftar] = useState([]);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [pesanError, setPesanError] = useState("");
+  const [percobaan, setPercobaan] = useState(0);
   const [cari, setCari] = useState("");
   const [filterStatus, setFilterStatus] = useState("Semua");
   const [filterPic, setFilterPic] = useState("Semua PIC");
   const [filterMeeting, setFilterMeeting] = useState("Semua meeting");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSedangMemuat(true);
+    setPesanError("");
+    ambilTindakLanjut({ signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setDaftar(data);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPesanError(error instanceof Error ? error.message : "Data tindak lanjut tidak dapat dimuat.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      });
+    return () => controller.abort();
+  }, [percobaan]);
+
+  const muatUlang = () => setPercobaan((nilai) => nilai + 1);
   const daftarPIC = [...new Set(daftar.map((item) => item.pic))];
   const daftarMeeting = [...new Set(daftar.map((item) => item.meeting))];
   const daftarTersaring = useMemo(() => {
@@ -178,13 +202,15 @@ export default function TindakLanjutSekretaris() {
               value={cari}
               onChange={(event) => setCari(event.target.value)}
               sx={{ width: { xs: "100%", sm: "320px" }, backgroundColor: "#ffffff" }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon sx={{ color: "#9ca3af", fontSize: 20 }} />
-                  </InputAdornment>
-                ),
-                sx: { borderRadius: 2 },
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon sx={{ color: "#9ca3af", fontSize: 20 }} />
+                    </InputAdornment>
+                  ),
+                  sx: { borderRadius: 2 },
+                },
               }}
             />
             <Box
@@ -201,7 +227,7 @@ export default function TindakLanjutSekretaris() {
                 value={filterPic}
                 onChange={(event) => setFilterPic(event.target.value)}
                 sx={{ minWidth: { xs: "calc(50% - 6px)", sm: "140px" }, flex: { xs: 1, sm: "initial" } }}
-                SelectProps={{ sx: { borderRadius: 2 } }}
+                slotProps={{ select: { sx: { borderRadius: 2 } } }}
               >
                 <MenuItem value="Semua PIC">Semua PIC</MenuItem>
                 {daftarPIC.map((pic) => (
@@ -214,7 +240,7 @@ export default function TindakLanjutSekretaris() {
                 value={filterMeeting}
                 onChange={(event) => setFilterMeeting(event.target.value)}
                 sx={{ minWidth: { xs: "calc(50% - 6px)", sm: "150px" }, flex: { xs: 1, sm: "initial" } }}
-                SelectProps={{ sx: { borderRadius: 2 } }}
+                slotProps={{ select: { sx: { borderRadius: 2 } } }}
               >
                 <MenuItem value="Semua meeting">Semua meeting</MenuItem>
                 {daftarMeeting.map((meeting) => (
@@ -244,7 +270,22 @@ export default function TindakLanjutSekretaris() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {daftarTersaring.map((item) => (
+                {sedangMemuat ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center" sx={{ py: 4, color: WARNA.teksRedup }}>
+                      Memuat tindak lanjut...
+                    </TableCell>
+                  </TableRow>
+                ) : pesanError ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center" sx={{ py: 3 }}>
+                      <Typography role="alert" sx={{ mb: 1, color: WARNA.bahaya }}>
+                        {pesanError}
+                      </Typography>
+                      <Button onClick={muatUlang} variant="outlined">Coba lagi</Button>
+                    </TableCell>
+                  </TableRow>
+                ) : daftarTersaring.map((item) => (
                   <TableRow key={item.id} sx={{ "&:hover": { backgroundColor: "#fbfbfe" } }}>
                     <TableCell>
                       <Typography sx={{ fontWeight: 600, fontSize: 14, color: WARNA.teksGelap, mb: 0.5 }}>
@@ -336,7 +377,7 @@ export default function TindakLanjutSekretaris() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {daftarTersaring.length === 0 && (
+                {!sedangMemuat && !pesanError && daftarTersaring.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={5} align="center" sx={{ py: 4, color: WARNA.teksRedup }}>
                       Tidak ada tindak lanjut yang cocok.
