@@ -1,270 +1,612 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
+import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
-import { useNavigate } from "react-router-dom";
-import { WARNA } from "../../theme/sipemaTheme";
-import { animasiMasuk } from "../../theme/animasi";
+import { useNavigate, useOutletContext } from "react-router-dom";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
+import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
+import AddIcon from "@mui/icons-material/Add";
+import { useAuth } from "../../auth/AuthContext";
+import { ambilStatistikAdmin } from "../../api/adminApi";
 import { detailMeetingPath, rute } from "../../router/rute";
 
-/* ========================================
-   DATA RINGKASAN BERANDA
-   ======================================== */
-
-export const statistik = [
-  { angka: "8", judul: "Meeting bulan ini", tujuan: rute.monitoringMeeting },
-  { angka: "12", judul: "Tindak lanjut belum selesai", tujuan: rute.tindakLanjut },
-  { angka: "20", judul: "Tindak lanjut selesai", tujuan: rute.tindakLanjut },
-  { angka: "24", judul: "Pengguna terdaftar", tujuan: rute.pengguna },
+const NAMA_HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const NAMA_BULAN = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
 ];
+const WARNA_STATUS = {
+  terjadwal: "#D9B760",
+  berlangsung: "#5E9BBE",
+  selesai: "#2FA66A",
+  dibatalkan: "#D95757",
+};
 
-export const meetings = [
-  { id: 1, tanggal: "08", bulan: "OKT", judul: "Rapat Evaluasi Proyek Q3", waktu: "09.00–10.30 WIB", lokasi: "Ruang Meeting A" },
-  { id: 2, tanggal: "12", bulan: "OKT", judul: "Planning Sprint Oktober", waktu: "13.30–15.00 WIB", lokasi: "Ruang Meeting B" },
-];
-
-/* ========================================
-   KOMPONEN PENDUKUNG
-   ======================================== */
-
-export function CountUp({ end, duration = 900 }) {
-  const [value, setValue] = useState(0);
-  const startedRef = useRef(false);
-
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-    const target = Number(end) || 0;
-    if (target === 0) {
-      setValue(0);
-      return;
-    }
-    const startTime = performance.now();
-    const step = (now) => {
-      const progress = Math.min((now - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(target * eased));
-      if (progress < 1) {
-        requestAnimationFrame(step);
-      } else {
-        setValue(target);
-      }
-    };
-    const id = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(id);
-  }, [end, duration]);
-
-  return <>{value}</>;
+function formatTanggalISO(date) {
+  const tahun = date.getFullYear();
+  const bulan = String(date.getMonth() + 1).padStart(2, "0");
+  const hari = String(date.getDate()).padStart(2, "0");
+  return `${tahun}-${bulan}-${hari}`;
 }
 
-export const gayaKartu = (mounted, delay) => ({
-  minWidth: 0,
-  p: { xs: "16px 12px", md: "22px" },
-  border: `1px solid ${WARNA.garis}`,
-  borderRadius: "12px",
-  background: "#fff",
-  boxShadow: "0 1px 3px rgba(30, 20, 48, 0.02)",
-  ...(mounted ? animasiMasuk(delay) : {}),
-});
+function mulaiHari(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
 
-export const gayaKepalaKartu = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: "12px",
-  mb: "18px",
-};
+function sapaanHariIni() {
+  const jam = new Date().getHours();
+  if (jam < 11) return "Selamat pagi";
+  if (jam < 15) return "Selamat siang";
+  if (jam < 18) return "Selamat sore";
+  return "Selamat malam";
+}
 
-export const gayaTitik = {
-  width: 8,
-  height: 8,
-  borderRadius: "50%",
-  background: WARNA.ungu,
-};
+function KalenderMeeting({ meetings, sedangMemuat, pesanError, onTambah, onDetail }) {
+  const [hariIni] = useState(() => mulaiHari(new Date()));
+  const [selectedDate, setSelectedDate] = useState(hariIni);
+  const [visibleMonth, setVisibleMonth] = useState(
+    new Date(hariIni.getFullYear(), hariIni.getMonth(), 1),
+  );
+  const kalender = useMemo(() => {
+    const firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
+    const gridStart = new Date(firstDay);
+    gridStart.setDate(firstDay.getDate() - firstDay.getDay());
+    return Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(gridStart);
+      date.setDate(gridStart.getDate() + index);
+      return date;
+    });
+  }, [visibleMonth]);
 
-export const gayaTombolStatus = {
-  width: "100%",
-  justifyContent: "flex-start",
-  gap: "8px",
-  px: "4px",
-  py: "6px",
-  minHeight: 0,
-  borderRadius: "8px",
-  color: WARNA.teks,
-  "&:hover": { background: "#f7f3ff" },
-};
+  const selectedISO = formatTanggalISO(selectedDate);
+  const meetingsSelected = meetings
+    .filter((meeting) => meeting.tanggalISO === selectedISO)
+    .sort((a, b) => a.jamMulai.localeCompare(b.jamMulai));
 
-/* ========================================
-   HALAMAN BERANDA ADMIN
-   ======================================== */
-
-export default function Beranda({ mounted, progressWidth }) {
-  const navigate = useNavigate();
+  const pindahBulan = (offset) => {
+    setVisibleMonth((previous) => new Date(previous.getFullYear(), previous.getMonth() + offset, 1));
+  };
+  const pilihHariIni = () => {
+    setSelectedDate(hariIni);
+    setVisibleMonth(new Date(hariIni.getFullYear(), hariIni.getMonth(), 1));
+  };
 
   return (
-    <>
-      <Box sx={{ minHeight: "auto", mb: "24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "20px", flexWrap: "wrap", ...(mounted ? animasiMasuk("0ms") : {}) }}>
-        <Box>
-          <Typography component="h1" sx={{ m: 0, color: WARNA.teksGelap, fontSize: { xs: "23px", md: "28px" }, fontWeight: 800, letterSpacing: "-0.8px" }}>
-            Selamat pagi, Rina
-          </Typography>
-          <Typography sx={{ mt: "8px", color: WARNA.teksRedup, fontSize: "13px", lineHeight: 1.6 }}>
-            Ringkasan seluruh meeting dan tindak lanjut.
+    <Box
+      component="section"
+      aria-labelledby="kalender-meeting-title"
+      sx={{
+        minWidth: 0,
+        mx: { xs: "-16px", sm: 0 },
+        p: { xs: "2px", sm: 1.5, md: 2.5 },
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 3,
+        bgcolor: "background.paper",
+      }}
+    >
+      <Box sx={{ mb: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <CalendarMonthOutlinedIcon sx={{ color: "primary.main" }} />
+          <Typography id="kalender-meeting-title" component="h2" sx={{ color: "text.primary", fontSize: { xs: 15, md: 16 }, fontWeight: 800 }}>
+            Kalender Meeting
           </Typography>
         </Box>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={onTambah}
+          sx={{ minHeight: 44, bgcolor: "primary.main", color: "primary.contrastText" }}
+        >
+          Tambah Meeting
+        </Button>
+      </Box>
+
+      <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 0.5 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <IconButton
+            onClick={() => pindahBulan(-1)}
+            aria-label="Bulan sebelumnya"
+            sx={{ width: 44, height: 44, border: "1px solid", borderColor: "divider", color: "text.primary" }}
+          >
+            <ChevronLeftIcon />
+          </IconButton>
+          <IconButton
+            onClick={() => pindahBulan(1)}
+            aria-label="Bulan berikutnya"
+            sx={{ width: 44, height: 44, border: "1px solid", borderColor: "divider", color: "text.primary" }}
+          >
+            <ChevronRightIcon />
+          </IconButton>
+        </Box>
+        <Typography aria-live="polite" sx={{ color: "text.primary", fontSize: { xs: 12, md: 14 }, fontWeight: 800, textAlign: "center" }}>
+          {NAMA_BULAN[visibleMonth.getMonth()]} {visibleMonth.getFullYear()}
+        </Typography>
+        <Button
+          variant="outlined"
+          onClick={pilihHariIni}
+          sx={{ minHeight: 44, px: { xs: 1, sm: 2 }, borderColor: "divider", color: "text.primary" }}
+        >
+          Hari Ini
+        </Button>
       </Box>
 
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
-          gap: "16px",
-          mb: "24px",
+          gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+          gap: { xs: 0, sm: 0.5 },
         }}
       >
-        {statistik.map((item, idx) => (
-          <Box
-            key={item.judul}
-            role="button"
-            tabIndex={0}
-            onClick={() => navigate(item.tujuan)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") navigate(item.tujuan);
-            }}
-            sx={{
-              minWidth: 0,
-              overflow: "hidden",
-              border: `1px solid ${WARNA.garis}`,
-              borderRadius: "12px",
-              background: "#fff",
-              boxShadow: "0 1px 3px rgba(30, 20, 48, 0.02)",
-              cursor: "pointer",
-              transition: "transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease",
-              "&:hover": { transform: "translateY(-4px)", boxShadow: "0 10px 24px rgba(109, 40, 217, 0.08)", borderColor: "#ddd3ff" },
-              "&:active": { transform: "translateY(-1px) scale(0.99)", boxShadow: "0 6px 16px rgba(109, 40, 217, 0.06)" },
-              "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
-              ...(mounted ? animasiMasuk(`${idx * 80}ms`) : {}),
-            }}
+        {NAMA_HARI.map((nama) => (
+          <Typography
+            key={nama}
+            sx={{ py: 1, textAlign: "center", color: "text.secondary", fontSize: 10, fontWeight: 800 }}
           >
-            <Box sx={{ height: "3px", background: WARNA.ungu }} />
-            <Box sx={{ p: { xs: "14px 12px 12px", md: "16px 18px 16px" } }}>
-              <Typography sx={{ display: "block", mb: "6px", color: WARNA.ungu, fontSize: { xs: "26px", md: "28px" }, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-1px" }}>
-                <CountUp end={item.angka} />
+            {nama}
+          </Typography>
+        ))}
+
+        {kalender.map((date) => {
+          const iso = formatTanggalISO(date);
+          const meetingsDate = meetings.filter((meeting) => meeting.tanggalISO === iso);
+          const outsideMonth = date.getMonth() !== visibleMonth.getMonth();
+          const isToday = iso === formatTanggalISO(hariIni);
+          const isSelected = iso === selectedISO;
+
+          return (
+            <ButtonBase
+              key={iso}
+              onClick={() => setSelectedDate(date)}
+              aria-label={`${date.getDate()} ${NAMA_BULAN[date.getMonth()]}, ${meetingsDate.length} meeting`}
+              aria-pressed={isSelected}
+              sx={{
+                minWidth: 44,
+                minHeight: { xs: 44, sm: 52 },
+                p: 0.5,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 0.5,
+                border: "1px solid",
+                borderColor: isSelected ? "primary.main" : "transparent",
+                borderRadius: 1.5,
+                bgcolor: isSelected ? "primary.main" : outsideMonth ? "action.hover" : "transparent",
+                color: isSelected ? "#FFFFFF" : outsideMonth ? "text.secondary" : "text.primary",
+                "&:hover": { bgcolor: isSelected ? "primary.main" : "action.hover" },
+                "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}
+            >
+              <Typography sx={{ fontSize: { xs: 11, sm: 12 }, fontWeight: isToday || isSelected ? 800 : 600 }}>
+                {date.getDate()}
               </Typography>
-              <Typography sx={{ m: 0, color: WARNA.teksRedup, fontSize: { xs: "10px", md: "12px" } }}>
-                {item.judul}
-              </Typography>
-            </Box>
+              {meetingsDate.length > 0 && (
+                <Box sx={{ height: 6, display: "flex", alignItems: "center", justifyContent: "center", gap: "2px" }}>
+                  {meetingsDate.slice(0, 3).map((meeting) => (
+                    <Box
+                      key={meeting.id}
+                      aria-hidden="true"
+                      sx={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: "50%",
+                        bgcolor: isSelected ? "#091827" : WARNA_STATUS[meeting.statusApi] || "#60758A",
+                      }}
+                    />
+                  ))}
+                </Box>
+              )}
+            </ButtonBase>
+          );
+        })}
+      </Box>
+
+      <Box sx={{ mt: 1.5, display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+        {[
+          ["Dijadwalkan", WARNA_STATUS.terjadwal],
+          ["Berlangsung", WARNA_STATUS.berlangsung],
+          ["Selesai", WARNA_STATUS.selesai],
+          ["Dibatalkan", WARNA_STATUS.dibatalkan],
+        ].map(([label, color]) => (
+          <Box key={label} sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+            <Box aria-hidden="true" sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: color }} />
+            <Typography sx={{ color: "text.secondary", fontSize: 10 }}>{label}</Typography>
           </Box>
         ))}
       </Box>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1.4fr) minmax(290px, 0.9fr)" }, alignItems: "stretch", gap: "20px" }}>
-        <Box sx={gayaKartu(mounted, "160ms")}>
-          <Box sx={gayaKepalaKartu}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Box sx={gayaTitik} />
-              <Typography sx={{ m: 0, color: WARNA.teks, fontSize: { xs: "14px", md: "15px" }, fontWeight: 700 }}>Meeting mendatang</Typography>
-            </Box>
-            <Button
-              onClick={() => navigate(rute.monitoringMeeting)}
-              sx={{
-                flexShrink: 0,
-                px: "10px",
-                py: "6px",
-                minHeight: 0,
-                border: "1px solid #e7dcfa",
-                borderRadius: "8px",
-                background: "#fff",
-                color: WARNA.ungu,
-                fontSize: "11px",
-                fontWeight: 600,
-                "&:hover": { background: "#f1eaff" },
-                "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
-              }}
-            >
-              Lihat semua
-            </Button>
-          </Box>
-
-          <Box sx={{ display: "flex", flexDirection: "column", gap: "13px" }}>
-            {meetings.map((meeting) => (
-              <Box key={meeting.id} sx={{ display: "flex", alignItems: "center", gap: { xs: "9px", md: "14px" }, p: { xs: "10px 8px", md: "14px" }, border: "1px solid #eee8f6", borderRadius: "10px", background: "#fff" }}>
-                <Box
-                  sx={{
-                    width: { xs: 45, md: 48 },
-                    height: { xs: 55, md: 56 },
-                    flexShrink: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "3px",
-                    borderRadius: "8px",
-                    background: "#f1eaff",
-                    color: WARNA.ungu,
-                  }}
-                >
-                  <Typography sx={{ fontSize: { xs: "20px", md: "20px" }, lineHeight: 1, fontWeight: 800 }}>{meeting.tanggal}</Typography>
-                  <Typography sx={{ fontSize: "9px", fontWeight: 700, letterSpacing: "0.8px" }}>{meeting.bulan}</Typography>
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ m: "0 0 6px", color: WARNA.teks, fontSize: { xs: "11px", md: "13px" }, fontWeight: 600, lineHeight: 1.4 }}>{meeting.judul}</Typography>
-                  <Typography sx={{ m: 0, color: WARNA.teksRedup, fontSize: { xs: "9px", md: "11px" } }}>{meeting.waktu} di {meeting.lokasi}</Typography>
+      <Box sx={{ mt: 2, pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
+        <Typography component="h3" sx={{ mb: 1, color: "text.primary", fontSize: 13, fontWeight: 800 }}>
+          {selectedDate.getDate()} {NAMA_BULAN[selectedDate.getMonth()]} {selectedDate.getFullYear()}
+        </Typography>
+        {sedangMemuat ? (
+          <Typography role="status" sx={{ py: 1.5, color: "text.secondary", fontSize: 12 }}>
+            Memuat meeting...
+          </Typography>
+        ) : pesanError ? (
+          <Typography role="alert" sx={{ py: 1.5, color: "error.main", fontSize: 12 }}>
+            Data meeting tidak dapat dimuat.
+          </Typography>
+        ) : meetingsSelected.length === 0 ? (
+          <Typography sx={{ py: 1.5, color: "text.secondary", fontSize: 12 }}>
+            Tidak ada meeting pada tanggal ini.
+          </Typography>
+        ) : (
+          <Box sx={{ display: "grid", gap: 1 }}>
+            {meetingsSelected.map((meeting) => (
+              <Box
+                key={meeting.id}
+                sx={{
+                  p: 1.25,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 2,
+                }}
+              >
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ color: "text.primary", fontSize: 12, fontWeight: 700, lineHeight: 1.4 }}>
+                    {meeting.judul}
+                  </Typography>
+                  <Typography sx={{ mt: 0.35, color: "text.secondary", fontSize: 10 }}>
+                    {meeting.waktu} WIB {meeting.lokasi ? `- ${meeting.lokasi}` : ""}
+                  </Typography>
                 </Box>
                 <Button
-                  onClick={() => navigate(detailMeetingPath(meeting.id))}
-                  sx={{
-                    flexShrink: 0,
-                    px: { xs: "8px", md: "12px" },
-                    py: { xs: "8px", md: "7px" },
-                    minHeight: 0,
-                    border: "1px solid #e7dcfa",
-                    borderRadius: "8px",
-                    background: "#fff",
-                    color: WARNA.ungu,
-                    fontSize: { xs: "9px", md: "11px" },
-                    fontWeight: 600,
-                    "&:hover": { background: "#f1eaff" },
-                    "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
-                  }}
+                  variant="outlined"
+                  onClick={() => onDetail(meeting.id)}
+                  sx={{ minHeight: 44, flexShrink: 0, borderColor: "divider", color: "text.primary" }}
                 >
                   Detail
                 </Button>
               </Box>
             ))}
           </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}
+
+export default function Beranda() {
+  const navigate = useNavigate();
+  const { pengguna } = useAuth();
+  const {
+    meetings = [],
+    sedangMemuat: meetingsLoading,
+    pesanError: meetingsError,
+    muatMeetings,
+  } = useOutletContext();
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState("");
+  const [reloadStats, setReloadStats] = useState(0);
+  const [todayISO] = useState(() => formatTanggalISO(new Date()));
+  const namaUser = pengguna?.nama || pengguna?.username || "Admin";
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setStatsLoading(true);
+    setStatsError("");
+    ambilStatistikAdmin(todayISO.slice(0, 7), { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setStats(data);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setStatsError(error instanceof Error ? error.message : "Statistik Admin tidak dapat dimuat.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setStatsLoading(false);
+      });
+    return () => controller.abort();
+  }, [reloadStats, todayISO]);
+
+  const muatStatistik = () => {
+    setStatsLoading(true);
+    setStatsError("");
+    setReloadStats((key) => key + 1);
+  };
+
+  const meetingMendatang = useMemo(
+    () =>
+      meetings
+        .filter(
+          (meeting) =>
+            meeting.tanggalISO >= todayISO &&
+            meeting.statusApi === "terjadwal",
+        )
+        .sort((a, b) => `${a.tanggalISO}${a.jamMulai}`.localeCompare(`${b.tanggalISO}${b.jamMulai}`))
+        .slice(0, 5),
+    [meetings, todayISO],
+  );
+  const statistik = useMemo(() => {
+    return [
+      {
+        judul: "Meeting Bulan Ini",
+        nilai: stats?.meetingsThisMonth,
+        keterangan: "Seluruh status pada bulan berjalan",
+        icon: <CalendarMonthOutlinedIcon />,
+        tujuan: rute.monitoringMeeting,
+      },
+      {
+        judul: "Tindak Lanjut Belum Selesai",
+        nilai: stats?.followUpsPending,
+        keterangan: "Semua status selain selesai",
+        icon: <ChecklistOutlinedIcon />,
+        tujuan: rute.tindakLanjut,
+      },
+      {
+        judul: "Tindak Lanjut Selesai",
+        nilai: stats?.followUpsCompleted,
+        keterangan: "Status selesai",
+        icon: <ChecklistOutlinedIcon />,
+        tujuan: rute.tindakLanjut,
+      },
+      {
+        judul: "Pengguna Terdaftar",
+        nilai: stats?.registeredUsers,
+        keterangan: "Seluruh akun pengguna",
+        icon: <GroupsOutlinedIcon />,
+        tujuan: rute.pengguna,
+      },
+    ];
+  }, [stats]);
+
+  return (
+    <>
+      <Box sx={{ mb: 3 }}>
+        <Typography component="h2" sx={{ m: 0, color: "text.primary", fontSize: { xs: 22, md: 27 }, fontWeight: 800, letterSpacing: "-0.5px" }}>
+          {sapaanHariIni()}, {namaUser}
+        </Typography>
+        <Typography sx={{ mt: 0.75, color: "text.secondary", fontSize: 13, lineHeight: 1.6 }}>
+          Pantau jadwal meeting dan akun karyawan dari satu tempat.
+        </Typography>
+      </Box>
+
+      {meetingsError && (
+        <Box
+          role="alert"
+          sx={{
+            mb: 3,
+            p: 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 2,
+            border: "1px solid",
+            borderColor: "error.main",
+            borderRadius: 2,
+            bgcolor: "background.paper",
+          }}
+        >
+          <Typography sx={{ color: "error.main", fontSize: 12 }}>{meetingsError}</Typography>
+          <Button variant="outlined" onClick={muatMeetings} sx={{ minHeight: 44, flexShrink: 0 }}>
+            Coba lagi
+          </Button>
         </Box>
+      )}
+      {statsError && (
+        <Box
+          role="alert"
+          sx={{
+            mb: 3,
+            p: 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 2,
+            border: "1px solid",
+            borderColor: "error.main",
+            borderRadius: 2,
+            bgcolor: "background.paper",
+          }}
+        >
+          <Typography sx={{ color: "error.main", fontSize: 12 }}>{statsError}</Typography>
+          <Button
+            variant="outlined"
+            onClick={muatStatistik}
+            sx={{ minHeight: 44, flexShrink: 0 }}
+          >
+            Coba lagi
+          </Button>
+        </Box>
+      )}
 
-        <Box sx={gayaKartu(mounted, "240ms")}>
-          <Box sx={gayaKepalaKartu}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Box sx={gayaTitik} />
-              <Typography sx={{ m: 0, color: WARNA.teks, fontSize: { xs: "14px", md: "15px" }, fontWeight: 700 }}>Status tindak lanjut</Typography>
+      <Box
+        sx={{
+          mb: 3,
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
+          gap: 2,
+        }}
+      >
+        {statistik.map((item) => {
+          return (
+            <ButtonBase
+              key={item.judul}
+              onClick={() => navigate(item.tujuan)}
+              sx={{
+                minWidth: 0,
+                minHeight: 112,
+                p: 2,
+                display: "flex",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: 1,
+                textAlign: "left",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 2.5,
+                bgcolor: "background.paper",
+                "&:hover": { borderColor: "primary.main" },
+                "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ color: "text.primary", fontSize: 24, fontWeight: 800, lineHeight: 1 }}>
+                  {statsLoading || statsError || item.nilai === undefined ? "-" : item.nilai}
+                </Typography>
+                <Typography sx={{ mt: 1, color: "text.primary", fontSize: 12, fontWeight: 700 }}>
+                  {item.judul}
+                </Typography>
+                <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 10 }}>
+                  {item.keterangan}
+                </Typography>
+              </Box>
+              <Box
+                aria-hidden="true"
+                sx={{
+                  width: 40,
+                  height: 40,
+                  flexShrink: 0,
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: 2,
+                  bgcolor: "primary.main",
+                  color: "#FFFFFF",
+                }}
+              >
+                {item.icon}
+              </Box>
+            </ButtonBase>
+          );
+        })}
+      </Box>
+
+      {(meetingsLoading || statsLoading) && (
+        <Box role="status" sx={{ mb: 2, display: "flex", alignItems: "center", gap: 1.5, color: "text.secondary" }}>
+          <CircularProgress size={18} />
+          <Typography sx={{ fontSize: 12 }}>Memuat data dashboard...</Typography>
+        </Box>
+      )}
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1.45fr) minmax(300px, 0.75fr)" },
+          alignItems: "start",
+          gap: 2,
+        }}
+      >
+        <KalenderMeeting
+          meetings={meetings}
+          sedangMemuat={meetingsLoading}
+          pesanError={meetingsError}
+          onTambah={() => navigate(rute.meetingBaru)}
+          onDetail={(id) => navigate(detailMeetingPath(id))}
+        />
+
+        <Box
+          component="section"
+          aria-labelledby="meeting-mendatang-title"
+          sx={{
+            minWidth: 0,
+            p: { xs: 1.5, md: 2.5 },
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: 3,
+            bgcolor: "background.paper",
+          }}
+        >
+          <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+            <Typography id="meeting-mendatang-title" component="h2" sx={{ color: "text.primary", fontSize: 15, fontWeight: 800 }}>
+              Meeting Mendatang
+            </Typography>
+            <Button
+              variant="text"
+              onClick={() => navigate(rute.monitoringMeeting)}
+              sx={{ minHeight: 44, color: "primary.main" }}
+            >
+              Lihat Semua
+            </Button>
+          </Box>
+
+          {meetingsLoading ? (
+            <Typography role="status" sx={{ py: 3, textAlign: "center", color: "text.secondary", fontSize: 12 }}>
+              Memuat meeting...
+            </Typography>
+          ) : meetingsError ? (
+            <Typography role="alert" sx={{ py: 3, textAlign: "center", color: "error.main", fontSize: 12 }}>
+              Data meeting tidak dapat dimuat.
+            </Typography>
+          ) : meetingMendatang.length === 0 ? (
+            <Typography sx={{ py: 3, textAlign: "center", color: "text.secondary", fontSize: 12 }}>
+              Belum ada meeting mendatang.
+            </Typography>
+          ) : (
+            <Box sx={{ display: "grid", gap: 1 }}>
+              {meetingMendatang.map((meeting) => (
+                <Box
+                  key={meeting.id}
+                  sx={{
+                    minWidth: 0,
+                    p: 1.25,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    border: "1px solid",
+                    borderColor: "divider",
+                    borderRadius: 2,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 48,
+                      height: 56,
+                      flexShrink: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: 1.5,
+                      bgcolor: "primary.main",
+                      color: "primary.contrastText",
+                    }}
+                  >
+                    <Typography sx={{ fontSize: 17, fontWeight: 800, lineHeight: 1 }}>{meeting.tanggal}</Typography>
+                    <Typography sx={{ mt: 0.5, fontSize: 9, fontWeight: 800 }}>{meeting.bulan.toUpperCase()}</Typography>
+                  </Box>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography sx={{ color: "text.primary", fontSize: 12, fontWeight: 700, lineHeight: 1.35 }}>
+                      {meeting.judul}
+                    </Typography>
+                    <Typography sx={{ mt: 0.35, color: "text.secondary", fontSize: 10, lineHeight: 1.4 }}>
+                      {meeting.waktu} WIB {meeting.lokasi ? `- ${meeting.lokasi}` : ""}
+                    </Typography>
+                  </Box>
+                  <Button
+                    variant="outlined"
+                    onClick={() => navigate(detailMeetingPath(meeting.id))}
+                    sx={{ minHeight: 44, flexShrink: 0, borderColor: "divider", color: "text.primary" }}
+                  >
+                    Detail
+                  </Button>
+                </Box>
+              ))}
             </Box>
-            <Box sx={{ px: "10px", py: "6px", border: "1px solid #e6dcfb", borderRadius: "8px", background: "#f4efff", color: WARNA.ungu, fontSize: "11px", fontWeight: 600 }}>32 total</Box>
-          </Box>
-
-          <Box sx={{ width: "100%", height: "10px", overflow: "hidden", display: "flex", borderRadius: "8px", background: "#eeeaf3" }}>
-            <Box sx={{ height: "100%", width: progressWidth === 100 ? "62.5%" : "0%", background: "#22c55e", transition: "width 600ms ease" }} />
-            <Box sx={{ height: "100%", width: progressWidth === 100 ? "25%" : "0%", background: WARNA.ungu, transition: "width 600ms ease" }} />
-            <Box sx={{ height: "100%", flex: progressWidth === 100 ? 1 : 0, background: "#d6d3e0", transition: "flex 600ms ease" }} />
-          </Box>
-
-          <Box sx={{ mt: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-            <Button onClick={() => navigate(rute.tindakLanjut)} sx={gayaTombolStatus}>
-              <Box sx={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e" }} />
-              <Typography sx={{ fontSize: "12px" }}>Selesai (20)</Typography>
-            </Button>
-            <Button onClick={() => navigate(rute.tindakLanjut)} sx={gayaTombolStatus}>
-              <Box sx={{ width: 8, height: 8, borderRadius: "50%", background: WARNA.ungu }} />
-              <Typography sx={{ fontSize: "12px" }}>Proses (8)</Typography>
-            </Button>
-            <Button onClick={() => navigate(rute.tindakLanjut)} sx={gayaTombolStatus}>
-              <Box sx={{ width: 8, height: 8, borderRadius: "50%", background: "#a3a3a3" }} />
-              <Typography sx={{ fontSize: "12px" }}>Belum dimulai (4)</Typography>
-            </Button>
-          </Box>
+          )}
         </Box>
       </Box>
     </>

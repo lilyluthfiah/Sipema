@@ -1,12 +1,51 @@
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
+import { ambilTindakLanjutById, ubahStatusTindakLanjut } from "../../api/followUpApi";
 import { ruteKaryawan } from "../../router/rute";
 
 export default function DetailTindakLanjutKaryawan() {
   const navigate = useNavigate();
+  const { id } = useParams();
+  const [data, setData] = useState(null);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [sedangMenyimpan, setSedangMenyimpan] = useState(false);
+  const [pesanError, setPesanError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSedangMemuat(true);
+    setPesanError("");
+    ambilTindakLanjutById(id, { signal: controller.signal })
+      .then((item) => {
+        if (!controller.signal.aborted) setData(item);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPesanError(error instanceof Error ? error.message : "Detail tindak lanjut tidak dapat dimuat.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  const ubahStatus = async (status) => {
+    setSedangMenyimpan(true);
+    setPesanError("");
+    try {
+      setData(await ubahStatusTindakLanjut(id, status));
+    } catch (error) {
+      setPesanError(error instanceof Error ? error.message : "Status tindak lanjut tidak dapat diperbarui.");
+    } finally {
+      setSedangMenyimpan(false);
+    }
+  };
 
   return (
     <Box sx={{ minHeight: 300, display: "grid", placeItems: "center" }}>
@@ -21,19 +60,66 @@ export default function DetailTindakLanjutKaryawan() {
           textAlign: "center",
         }}
       >
-        <Typography component="h1" sx={{ m: 0, color: "text.primary", fontSize: { xs: 20, md: 22 }, fontWeight: 800 }}>
-          Detail tindak lanjut belum tersedia
-        </Typography>
-        <Typography sx={{ mt: 1, color: "text.secondary", fontSize: 12, lineHeight: 1.7 }}>
-          Tugas, PIC, status, deadline, dan bukti belum terhubung ke backend. Pembaruan progres tidak disimpan sementara.
-        </Typography>
-        <Button
-          startIcon={<ArrowBackIcon />}
-          onClick={() => navigate(ruteKaryawan.tindakLanjut)}
-          sx={{ mt: 2, minHeight: 44, color: "primary.main" }}
-        >
-          Kembali ke tindak lanjut saya
-        </Button>
+        {sedangMemuat ? (
+          <Box role="status" sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 1.5, color: "text.secondary" }}>
+            <CircularProgress size={20} />
+            Memuat detail tindak lanjut...
+          </Box>
+        ) : !data ? (
+          <>
+            <Typography component="h1" sx={{ m: 0, color: "text.primary", fontSize: { xs: 20, md: 22 }, fontWeight: 800 }}>
+              Tindak lanjut tidak ditemukan
+            </Typography>
+            {pesanError && <Typography role="alert" sx={{ mt: 1, color: "error.main", fontSize: 12 }}>{pesanError}</Typography>}
+            <Button
+              startIcon={<ArrowBackIcon />}
+              onClick={() => navigate(ruteKaryawan.tindakLanjut)}
+              sx={{ mt: 2, minHeight: 44, color: "primary.main" }}
+            >
+              Kembali ke tindak lanjut saya
+            </Button>
+          </>
+        ) : (
+          <>
+            <Typography component="h1" sx={{ m: 0, color: "text.primary", fontSize: { xs: 20, md: 22 }, fontWeight: 800 }}>
+              {data.judul}
+            </Typography>
+            <Typography sx={{ mt: 1, color: "text.secondary", fontSize: 12, lineHeight: 1.7 }}>
+              {data.kode} · {data.meeting}
+            </Typography>
+            <Typography sx={{ mt: 1, color: "text.secondary", fontSize: 12 }}>
+              Tenggat: {data.tenggat}
+            </Typography>
+            <Typography sx={{ mt: 1, color: "text.primary", fontSize: 13, fontWeight: 700 }}>
+              Status: {data.status}
+            </Typography>
+            {pesanError && <Typography role="alert" sx={{ mt: 1, color: "error.main", fontSize: 12 }}>{pesanError}</Typography>}
+            <Box sx={{ mt: 2, display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 1 }}>
+              {[
+                ["belum_dimulai", "Belum dimulai"],
+                ["proses", "Proses"],
+                ["selesai", "Selesai"],
+              ].map(([status, label]) => (
+                <Button
+                  key={status}
+                  variant={data.statusApi === status ? "contained" : "outlined"}
+                  disabled={sedangMenyimpan || data.statusApi === status}
+                  onClick={() => ubahStatus(status)}
+                  sx={{ minHeight: 44 }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </Box>
+            <Button
+              startIcon={<ArrowBackIcon />}
+              onClick={() => navigate(ruteKaryawan.tindakLanjut)}
+              sx={{ mt: 1, minHeight: 44, color: "primary.main" }}
+            >
+              Kembali ke tindak lanjut saya
+            </Button>
+          </>
+        )}
       </Box>
     </Box>
   );

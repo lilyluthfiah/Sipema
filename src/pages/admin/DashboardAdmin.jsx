@@ -1,380 +1,626 @@
-import { useEffect, useState } from "react";
-import { ThemeProvider } from "@mui/material/styles";
+
+import { useEffect, useMemo, useState } from "react";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { sipemaTheme, WARNA } from "../../theme/sipemaTheme";
-import { menuNavigasi, rute, ruteKaryawan, ruteSekretaris } from "../../router/rute";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import MenuIcon from "@mui/icons-material/Menu";
+import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
+import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
+import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
+import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import { useAuth } from "../../auth/AuthContext";
+import { ambilMeetings } from "../../api/meetingApi";
+import { menuNavigasi, rute } from "../../router/rute";
 
-/* ========================================
-   ICON SIDEBAR & TOPBAR
-   ======================================== */
+const TEMA_KEY = "sipema_tema";
 
-export function IkonBeranda() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      <polyline points="9 22 9 12 15 12 15 22" />
-    </svg>
-  );
+function buatTema(mode) {
+  const gelap = mode === "dark";
+  return createTheme({
+    palette: {
+      mode,
+      primary: {
+        main: gelap ? "#D9B760" : "#B98A2E",
+        contrastText: "#091827",
+      },
+      background: {
+        default: gelap ? "#091827" : "#F4F7FB",
+        paper: gelap ? "#102940" : "#FFFFFF",
+      },
+      text: {
+        primary: gelap ? "#F7FAFC" : "#102A43",
+        secondary: gelap ? "#B9C7D6" : "#566B80",
+      },
+      divider: gelap ? "#29465F" : "#DCE5EF",
+      error: { main: gelap ? "#FFB4AB" : "#B42318" },
+      success: { main: "#2FA66A" },
+      warning: { main: "#D9B760" },
+      info: { main: "#5E9BBE" },
+    },
+    typography: {
+      fontFamily: "'Plus Jakarta Sans', Arial, sans-serif",
+      fontSize: 13,
+      button: { textTransform: "none", fontWeight: 700 },
+    },
+    shape: { borderRadius: 10 },
+    components: {
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: {
+          root: { borderRadius: 9, minHeight: 44, boxShadow: "none" },
+        },
+      },
+      MuiIconButton: {
+        styleOverrides: { root: { borderRadius: 9 } },
+      },
+      MuiMenu: {
+        styleOverrides: {
+          paper: { border: "1px solid", borderColor: "divider" },
+        },
+      },
+    },
+  });
 }
 
-export function IkonPengguna() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
-export function IkonHakAkses() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  );
-}
-
-export function IkonMeeting() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-      <line x1="16" x2="16" y1="2" y2="6" />
-      <line x1="8" x2="8" y1="2" y2="6" />
-      <line x1="3" x2="21" y1="10" y2="10" />
-    </svg>
-  );
-}
-
-export function IkonTindakLanjut() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
-      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-      <path d="m9 14 2 2 4-4" />
-    </svg>
-  );
-}
-
-export function IkonLaporan() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" x2="18" y1="20" y2="10" />
-      <line x1="12" x2="12" y1="20" y2="4" />
-      <line x1="6" x2="6" y1="20" y2="14" />
-    </svg>
-  );
-}
-
-export function IkonMenu() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="3" y1="12" x2="21" y2="12" />
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <line x1="3" y1="18" x2="21" y2="18" />
-    </svg>
-  );
-}
-
-export function IkonKeluar() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" x2="9" y1="12" y2="12" />
-    </svg>
-  );
-}
-
-/* ========================================
-   DATA IKON MENU
-   Kunci memakai `path` agar sinkron dengan NavLink.
-   ======================================== */
-
-export const menuIcons = {
-  [rute.beranda]: <IkonBeranda />,
-  [rute.pengguna]: <IkonPengguna />,
-  [rute.hakAkses]: <IkonHakAkses />,
-  [rute.monitoringMeeting]: <IkonMeeting />,
-  [rute.tindakLanjut]: <IkonTindakLanjut />,
-  [rute.laporan]: <IkonLaporan />,
-  [ruteSekretaris.beranda]: <IkonBeranda />,
-  [ruteSekretaris.meeting]: <IkonMeeting />,
-  [ruteSekretaris.tindakLanjut]: <IkonTindakLanjut />,
-  [ruteKaryawan.beranda]: <IkonBeranda />,
-  [ruteKaryawan.meeting]: <IkonMeeting />,
-  [ruteKaryawan.tindakLanjut]: <IkonTindakLanjut />,
+const ikonMenu = {
+  [rute.beranda]: <HomeOutlinedIcon />,
+  [rute.pengguna]: <GroupOutlinedIcon />,
+  [rute.hakAkses]: <AdminPanelSettingsOutlinedIcon />,
+  [rute.monitoringMeeting]: <CalendarMonthOutlinedIcon />,
+  [rute.tindakLanjut]: <ChecklistOutlinedIcon />,
+  [rute.laporan]: <AssessmentOutlinedIcon />,
 };
 
-/* ========================================
-   SIDEBAR (Link & NavLink)
-   ======================================== */
+function judulHalaman(pathname) {
+  const item = menuNavigasi.find(
+    (menu) => pathname === menu.path || pathname.startsWith(`${menu.path}/`),
+  );
+  return item?.nama || "Beranda";
+}
 
-export function SidebarContent({ onItemClick, menu = menuNavigasi, homePath = rute.beranda }) {
+function SidebarAdmin({
+  meetings,
+  sedangMemuat,
+  pesanError,
+  onRetry,
+  onItemClick,
+}) {
+  const statusCount = {
+    terjadwal: meetings.filter((item) => item.statusApi === "terjadwal").length,
+    berlangsung: meetings.filter((item) => item.statusApi === "berlangsung").length,
+    selesai: meetings.filter((item) => item.statusApi === "selesai").length,
+    dibatalkan: meetings.filter((item) => item.statusApi === "dibatalkan").length,
+  };
+
+  const statusRows = [
+    { label: "Dijadwalkan", count: statusCount.terjadwal, color: "#D9B760" },
+    { label: "Berlangsung", count: statusCount.berlangsung, color: "#5E9BBE" },
+    { label: "Selesai", count: statusCount.selesai, color: "#2FA66A" },
+    { label: "Dibatalkan", count: statusCount.dibatalkan, color: "#D95757" },
+  ];
+
   return (
     <Box
+      component="aside"
+      aria-label="Navigasi admin"
       sx={{
-        width: { xs: 70, md: 190 },
+        width: "100%",
         minHeight: "100vh",
         display: "flex",
         flexDirection: "column",
-        py: { xs: "18px", md: "24px" },
-        px: { xs: "8px", md: "14px" },
-        color: "#fff",
-        background: WARNA.teksGelap,
+        px: { xs: 1, md: 2 },
+        py: { xs: 2, md: 3 },
+        bgcolor: "#091827",
+        color: "#FFFFFF",
       }}
     >
-      <Box sx={{ px: { xs: 0, md: "6px" }, pb: { xs: "24px", md: "32px" }, display: "flex", justifyContent: { xs: "center", md: "flex-start" } }}>
-        <Box
-          component={NavLink}
-          to={homePath}
-          onClick={onItemClick}
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 0,
-            color: "#FFFFFF",
-            textDecoration: "none",
-            "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2, borderRadius: "10px" },
-          }}
-        >
-          <Box component="svg" viewBox="0 0 48 48" aria-hidden="true" sx={{ width: { xs: 38, md: 42 }, height: { xs: 38, md: 42 }, overflow: "visible", filter: "drop-shadow(0 2px 3px rgba(109, 40, 217, 0.18))" }}>
-            <defs>
-              <linearGradient id="logoGradientSidebarWhite" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#A78BFA" />
-                <stop offset="100%" stopColor="#6D28D9" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M32 7H22C14 7 10 12 10 18C10 22 12 25 17 28L27 33C30 35 29 38 25 40L16 44C12 46 8 43 10 39L12 35L20 31L15 28C9 25 6 21 6 16C6 8 12 3 22 3H32C37 3 39 7 36 11L33 15L25 19C21 21 22 24 26 26L32 29C38 32 40 36 37 41C34 46 28 48 20 48H16L25 43C32 40 34 36 29 33L19 28C13 25 10 22 10 18C10 12 14 7 22 7Z"
-              fill="url(#logoGradientSidebarWhite)"
-              transform="translate(2 -1) scale(.92)"
-            />
-          </Box>
-          <Typography component="span" sx={{ display: { xs: "none", md: "inline" }, fontSize: 26, fontWeight: 800, letterSpacing: "-1.5px", lineHeight: 1, ml: "-10px", color: "#FFFFFF" }}>
-            ipema
-          </Typography>
-        </Box>
+      <Box
+        component={NavLink}
+        to={rute.beranda}
+        onClick={onItemClick}
+        sx={{
+          minHeight: 44,
+          px: { xs: 0, md: 1 },
+          mb: 3,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: { xs: "center", md: "flex-start" },
+          color: "#FFFFFF",
+          textDecoration: "none",
+          fontSize: { xs: 16, md: 20 },
+          fontWeight: 800,
+          letterSpacing: "1px",
+          "&:focus-visible": {
+            outline: "2px solid #D9B760",
+            outlineOffset: 2,
+          },
+        }}
+      >
+        SIPEMA
       </Box>
 
-      <Typography sx={{ display: { xs: "none", md: "block" }, px: "12px", mb: "13px", color: "#9f90b6", fontSize: "10px", fontWeight: 750, letterSpacing: "1.4px" }}>
+      <Typography
+        sx={{
+          display: { xs: "none", md: "block" },
+          px: 1,
+          mb: 1,
+          color: "#9EB1C2",
+          fontSize: 10,
+          fontWeight: 800,
+          letterSpacing: "1.2px",
+        }}
+      >
         MENU UTAMA
       </Typography>
 
-      <Box sx={{ display: "flex", flexDirection: "column", gap: "7px" }}>
-        {menu.map((item) => (
-          <Button
-            key={item.path}
+      <Box
+        component="nav"
+        aria-label="Menu utama"
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 0.75,
+        }}
+      >
+        {menuNavigasi.map((item) => (
+          <IconButton
             component={NavLink}
             to={item.path}
             onClick={onItemClick}
+            aria-label={item.nama}
+            key={item.path}
             sx={{
-              minHeight: 46,
               width: "100%",
+              height: 46,
+              px: { xs: 0, md: 1.25 },
               justifyContent: { xs: "center", md: "flex-start" },
-              px: { xs: 0, md: "13px" },
-              position: "relative",
-              gap: "13px",
-              textDecoration: "none",
-              border: "1px solid transparent",
-              borderRadius: "11px",
-              backgroundColor: "transparent",
-              color: "#c9bfd8",
-              fontSize: "12px",
-              fontWeight: 400,
-              textAlign: "left",
+              gap: 1.25,
+              borderRadius: "10px",
+              color: "#B9C7D6",
+              fontSize: 12,
+              fontWeight: 600,
+              "& .menu-label": {
+                display: { xs: "none", md: "inline" },
+                whiteSpace: "nowrap",
+                textAlign: "left",
+                lineHeight: 1.2,
+              },
+              "& .menu-icon": {
+                width: 22,
+                height: 22,
+                display: "grid",
+                placeItems: "center",
+                flexShrink: 0,
+              },
               "&:hover": {
-                backgroundColor: "#ffffff0c",
-                color: "#fff",
+                bgcolor: "#102940",
+                color: "#FFFFFF",
               },
               "&.active": {
-                border: "1px solid #a78bfa35",
-                borderRadius: "10px",
-                backgroundColor: WARNA.ungu,
-                color: "#fff",
-                fontWeight: 700,
-                "&:hover": { backgroundColor: WARNA.ungu },
+                bgcolor: "#D9B760",
+                color: "#091827",
+                "&:hover": {
+                  bgcolor: "#E1C572",
+                },
               },
-              "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
+              "&:focus-visible": {
+                outline: "2px solid #D9B760",
+                outlineOffset: 2,
+              },
             }}
           >
-            <Box
-              component="span"
-              className="menu-ikon"
-              sx={{ width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", color: "#c9bfd8", "&.active": { color: "#ffffff" } }}
-            >
-              {menuIcons[item.path]}
+            <Box component="span" className="menu-icon" aria-hidden="true">
+              {ikonMenu[item.path]}
             </Box>
-            <Typography component="span" sx={{ display: { xs: "none", md: "inline" }, fontSize: "12px" }}>
+
+            <Typography
+              component="span"
+              className="menu-label"
+              sx={{
+                fontSize: 12,
+                fontWeight: "inherit",
+                whiteSpace: "nowrap",
+                textAlign: "left",
+                lineHeight: 1.2,
+              }}
+            >
               {item.nama}
             </Typography>
-            {item && (
-              <Box
-                component="span"
-                aria-hidden="true"
-                sx={{
-                  display: "none",
-                  width: 3,
-                  height: 21,
-                  position: "absolute",
-                  right: "-1px",
-                  borderRadius: "5px 0 0 5px",
-                  background: "#d8c6ff",
-                }}
-              />
-            )}
-          </Button>
+          </IconButton>
         ))}
       </Box>
-    </Box>
-  );
-}
 
-/* ========================================
-   TOPBAR
-   ======================================== */
-
-export function Topbar({ onToggleSidebar, onLogout, user }) {
-  const { pengguna } = useAuth();
-  const namaUser = user?.nama || (pengguna?.username ? (pengguna.username.charAt(0).toUpperCase() + pengguna.username.slice(1)) : "Rina");
-  const peranUser = user?.peran || (pengguna?.peran || "Administrator");
-  const inisialUser = user?.inisial || namaUser.charAt(0).toUpperCase();
-
-  return (
-    <Box
-      sx={{
-        height: { xs: 65, md: 72 },
-        px: { xs: "12px", md: "16px 16px 0 12px" },
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "15px",
-        background: "#fff",
-        borderBottom: `1px solid ${WARNA.garis}`,
-      }}
-    >
-      <Box sx={{ display: "flex", alignItems: "center", gap: "10px" }}>
-        <IconButton
-          onClick={onToggleSidebar}
-          aria-label="Toggle sidebar"
+      <Box
+        sx={{
+          display: { xs: "none", md: "block" },
+          mt: "auto",
+          pt: 2,
+          borderTop: "1px solid #29465F",
+        }}
+      >
+        <Typography
           sx={{
-            border: `1px solid ${WARNA.garis}`,
-            borderRadius: "8px",
-            color: WARNA.teks,
-            "&:hover": { background: "#f7f3ff", borderColor: "#ddd3ff" },
-            "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
+            mb: 1.25,
+            px: 1,
+            color: "#9EB1C2",
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: "1px",
           }}
         >
-          <IkonMenu />
-        </IconButton>
-      </Box>
+          RINGKASAN STATUS
+        </Typography>
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: "11px" }}>
-        <Box
-          sx={{
-            width: 37,
-            height: 37,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: "12px",
-            background: "#eee7ff",
-            color: WARNA.ungu,
-            fontSize: "15px",
-            fontWeight: 750,
-          }}
-        >
-          {inisialUser}
-        </Box>
-        <Box sx={{ display: { xs: "none", sm: "block" } }}>
-          <Typography sx={{ color: "#392b4b", fontSize: "12px", fontWeight: 600 }}>{namaUser}</Typography>
-          <Typography sx={{ mt: "4px", color: WARNA.teksRedupLembut, fontSize: "10px" }}>{peranUser}</Typography>
-        </Box>
-        <IconButton
-          onClick={onLogout}
-          aria-label="Keluar"
-          title="Keluar"
-          sx={{
-            width: 34,
-            height: 34,
-            ml: "8px",
-            border: "1px solid #eee8f5",
-            borderRadius: "10px",
-            color: "#746482",
-            "&:hover": { background: "#f4edff", color: WARNA.ungu },
-          }}
-        >
-          <IkonKeluar />
-        </IconButton>
+        {sedangMemuat ? (
+          <Typography
+            role="status"
+            sx={{ px: 1, color: "#B9C7D6", fontSize: 11 }}
+          >
+            Memuat status...
+          </Typography>
+        ) : pesanError ? (
+          <Box sx={{ px: 1 }}>
+            <Typography role="alert" sx={{ color: "#F4B7B7", fontSize: 11 }}>
+              Status tidak dapat dimuat.
+            </Typography>
+            <Button
+              onClick={onRetry}
+              sx={{ mt: 0.5, minHeight: 44, color: "#D9B760", fontSize: 11 }}
+            >
+              Coba lagi
+            </Button>
+          </Box>
+        ) : (
+          statusRows.map((status) => (
+            <Box
+              key={status.label}
+              sx={{
+                height: 32,
+                px: 1,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Box
+                  sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    bgcolor: status.color,
+                  }}
+                />
+                <Typography sx={{ color: "#B9C7D6", fontSize: 11 }}>
+                  {status.label}
+                </Typography>
+              </Box>
+              <Typography sx={{ color: "#FFFFFF", fontSize: 11, fontWeight: 800 }}>
+                {status.count}
+              </Typography>
+            </Box>
+          ))
+        )}
       </Box>
     </Box>
   );
 }
-
-/* ========================================
-   LAYOUT DASHBOARD (nested routes + Outlet)
-   Sidebar & Topbar tetap tampil saat berpindah halaman.
-   ======================================== */
 
 export default function DashboardAdmin() {
-  const [mounted, setMounted] = useState(false);
-  const [progressWidth, setProgressWidth] = useState(0);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mode, setMode] = useState(() => {
+    const tersimpan = window.localStorage.getItem(TEMA_KEY);
+    return tersimpan === "dark" ? "dark" : "light";
+  });
+
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [menuProfil, setMenuProfil] = useState(null);
+  const [meetings, setMeetings] = useState([]);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [pesanError, setPesanError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
   const isMobile = useMediaQuery("(max-width:700px)");
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const location = useLocation();
+  const { logout, pengguna } = useAuth();
 
   useEffect(() => {
-    setMounted(true);
-    const timer = setTimeout(() => setProgressWidth(100), 120);
-    return () => clearTimeout(timer);
-  }, []);
+    const controller = new AbortController();
 
-  const handleLogout = () => {
-    logout();
+    ambilMeetings({}, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setMeetings(data);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPesanError(
+            error instanceof Error
+              ? error.message
+              : "Data meeting tidak dapat dimuat.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      });
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const tema = useMemo(() => buatTema(mode), [mode]);
+
+  const namaUser = pengguna?.nama || pengguna?.username || "Admin";
+
+  const inisialUser = namaUser
+    .split(" ")
+    .map((bagian) => bagian[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const gantiTema = () => {
+    const berikutnya = mode === "light" ? "dark" : "light";
+    setMode(berikutnya);
+    window.localStorage.setItem(TEMA_KEY, berikutnya);
+  };
+
+  const handleLogout = async () => {
+    setMenuProfil(null);
+    await logout();
     navigate(rute.login, { replace: true });
   };
 
+  const handleToggleSidebar = () => {
+    if (isMobile) {
+      setMobileDrawerOpen((prev) => !prev);
+    } else {
+      setDesktopSidebarOpen((prev) => !prev);
+    }
+  };
+
+  const muatMeetings = () => {
+    setSedangMemuat(true);
+    setPesanError("");
+    setReloadKey((key) => key + 1);
+  };
+
   return (
-    <ThemeProvider theme={sipemaTheme}>
-      <Box sx={{ minHeight: "100vh", display: "flex", background: WARNA.lavendel, color: WARNA.teks, fontFamily: "'Plus Jakarta Sans', Arial, sans-serif", fontSize: 13 }}>
+    <ThemeProvider theme={tema}>
+      <Box
+        sx={{
+          minHeight: "100vh",
+          display: "flex",
+          bgcolor: "background.default",
+          color: "text.primary",
+          fontFamily: "'Plus Jakarta Sans', Arial, sans-serif",
+          fontSize: 13,
+        }}
+      >
         {!isMobile && (
-          <Box sx={{ width: sidebarOpen ? 190 : 0, transition: "width 200ms ease", overflow: "hidden", flexShrink: 0, position: "sticky", top: 0, alignSelf: "flex-start", height: "100vh" }}>
+          <Box
+            sx={{
+              width: desktopSidebarOpen ? 190 : 0,
+              flexShrink: 0,
+              height: "100vh",
+              position: "sticky",
+              top: 0,
+              overflow: "hidden",
+              transition: reduceMotion ? "none" : "width 200ms ease",
+            }}
+          >
             <Box sx={{ width: 190 }}>
-              <SidebarContent />
+              <SidebarAdmin
+                meetings={meetings}
+                sedangMemuat={sedangMemuat}
+                pesanError={pesanError}
+                onRetry={muatMeetings}
+              />
             </Box>
           </Box>
         )}
+
         {isMobile && (
           <Drawer
             anchor="left"
-            open={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
-            slotProps={{
-              modal: { keepMounted: true },
-              paper: { sx: { width: 70, backgroundColor: WARNA.teksGelap } },
-            }}
+            open={mobileDrawerOpen}
+            onClose={() => setMobileDrawerOpen(false)}
+            transitionDuration={reduceMotion ? 0 : undefined}
+            slotProps={{ paper: { sx: { width: 190 } } }}
           >
-            <SidebarContent onItemClick={() => setSidebarOpen(false)} />
+            <SidebarAdmin
+              meetings={meetings}
+              sedangMemuat={sedangMemuat}
+              pesanError={pesanError}
+              onRetry={muatMeetings}
+              onItemClick={() => setMobileDrawerOpen(false)}
+            />
           </Drawer>
         )}
 
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Topbar
-            onToggleSidebar={() => setSidebarOpen((v) => !v)}
-            onLogout={handleLogout}
-          />
+          <Box
+            component="header"
+            sx={{
+              height: { xs: 65, md: 72 },
+              px: { xs: 1.5, md: 2.5 },
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 2,
+              bgcolor: "background.paper",
+              borderBottom: "1px solid",
+              borderColor: "divider",
+            }}
+          >
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+              <IconButton
+                onClick={handleToggleSidebar}
+                aria-label={
+                  isMobile ? "Buka menu navigasi" : "Toggle sidebar"
+                }
+                aria-expanded={
+                  isMobile ? mobileDrawerOpen : desktopSidebarOpen
+                }
+                sx={{
+                  width: 44,
+                  height: 44,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  color: "text.primary",
+                }}
+              >
+                <MenuIcon />
+              </IconButton>
 
-          <Box sx={{ maxWidth: 1400, mx: "auto", px: { xs: "16px", md: "32px" }, py: { xs: "20px", md: "28px" } }}>
-            <Outlet context={{ mounted, progressWidth }} />
+              <Typography
+                component="h1"
+                sx={{
+                  color: "text.primary",
+                  fontSize: { xs: 15, md: 16 },
+                  fontWeight: 800,
+                }}
+              >
+                {judulHalaman(location.pathname)}
+              </Typography>
+            </Box>
+
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <IconButton
+                onClick={gantiTema}
+                aria-label={
+                  mode === "light"
+                    ? "Aktifkan mode gelap"
+                    : "Aktifkan mode terang"
+                }
+                title={mode === "light" ? "Mode gelap" : "Mode terang"}
+                sx={{
+                  width: 44,
+                  height: 44,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  color: "text.primary",
+                }}
+              >
+                {mode === "light" ? (
+                  <DarkModeOutlinedIcon />
+                ) : (
+                  <LightModeOutlinedIcon />
+                )}
+              </IconButton>
+
+              <IconButton
+                onClick={(event) => setMenuProfil(event.currentTarget)}
+                aria-label="Buka menu profil"
+                aria-haspopup="menu"
+                aria-expanded={Boolean(menuProfil)}
+                sx={{
+                  minWidth: 44,
+                  height: 44,
+                  px: 0.5,
+                  borderRadius: 2,
+                }}
+              >
+                <Box
+                  sx={{
+                    width: 36,
+                    height: 36,
+                    display: "grid",
+                    placeItems: "center",
+                    borderRadius: "50%",
+                    bgcolor: "primary.main",
+                    color: "primary.contrastText",
+                    fontSize: 12,
+                    fontWeight: 800,
+                  }}
+                >
+                  {inisialUser}
+                </Box>
+
+                <Box
+                  sx={{
+                    display: { xs: "none", sm: "block" },
+                    textAlign: "left",
+                    ml: 0.75,
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {namaUser}
+                  </Typography>
+                  <Typography
+                    sx={{ mt: 0.35, color: "text.secondary", fontSize: 10 }}
+                  >
+                    Admin
+                  </Typography>
+                </Box>
+
+                <KeyboardArrowDownIcon
+                  sx={{
+                    display: { xs: "none", sm: "block" },
+                    color: "text.secondary",
+                    fontSize: 17,
+                  }}
+                />
+              </IconButton>
+
+              <Menu
+                anchorEl={menuProfil}
+                open={Boolean(menuProfil)}
+                onClose={() => setMenuProfil(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
+              >
+                <MenuItem
+                  onClick={handleLogout}
+                  sx={{ minHeight: 44, gap: 1 }}
+                >
+                  <LogoutOutlinedIcon fontSize="small" />
+                  Keluar
+                </MenuItem>
+              </Menu>
+            </Box>
+          </Box>
+
+          <Box
+            component="main"
+            sx={{
+              maxWidth: 1400,
+              mx: "auto",
+              px: { xs: 2, md: 4 },
+              py: { xs: 2.5, md: 3.5 },
+            }}
+          >
+            <Outlet
+              context={{
+                mounted: true,
+                meetings,
+                sedangMemuat,
+                pesanError,
+                muatMeetings,
+              }}
+            />
           </Box>
         </Box>
       </Box>

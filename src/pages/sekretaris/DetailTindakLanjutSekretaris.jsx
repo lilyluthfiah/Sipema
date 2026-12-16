@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -7,7 +8,7 @@ import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
 import { ThemeProvider } from "@mui/material/styles";
-import { ambilTindakLanjutSekretarisById } from "../../data/tindakLanjutSekretaris";
+import { ambilTindakLanjutById } from "../../api/followUpApi";
 import {
   ruteSekretaris,
   ubahTindakLanjutSekretarisPath,
@@ -60,14 +61,40 @@ function BarisDetail({ label, children }) {
 export default function DetailTindakLanjutSekretaris() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const data = ambilTindakLanjutSekretarisById(id);
+  const [data, setData] = useState(null);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [pesanError, setPesanError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSedangMemuat(true);
+    setPesanError("");
+    ambilTindakLanjutById(id, { signal: controller.signal })
+      .then((item) => {
+        if (!controller.signal.aborted) setData(item);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPesanError(error instanceof Error ? error.message : "Detail tindak lanjut tidak dapat dimuat.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSedangMemuat(false);
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  if (sedangMemuat) {
+    return <Box role="status" sx={{ p: 3, color: WARNA.teksRedup }}>Memuat detail tindak lanjut...</Box>;
+  }
 
   if (!data) {
     return (
       <Box sx={{ p: 3 }}>
         <Typography component="h1" sx={{ fontSize: 20, fontWeight: 700 }}>
-          Tindak lanjut tidak ditemukan
+          {pesanError ? "Tindak lanjut tidak dapat dimuat" : "Tindak lanjut tidak ditemukan"}
         </Typography>
+        {pesanError && <Typography role="alert" sx={{ mt: 1 }}>{pesanError}</Typography>}
         <Button onClick={() => navigate(ruteSekretaris.tindakLanjut)}>
           Kembali ke daftar tindak lanjut
         </Button>
@@ -162,7 +189,7 @@ export default function DetailTindakLanjutSekretaris() {
             </Box>
             <Box>
               <Typography sx={{ fontSize: 12, color: WARNA.teksRedupLembut, mb: 0.75 }}>
-                Keputusan dari notulen
+                Agenda terkait meeting
               </Typography>
               {data.keputusan?.length ? (
                 <Box component="ul" sx={{ m: 0, pl: 2.5, color: WARNA.teks }}>

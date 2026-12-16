@@ -84,6 +84,10 @@ terapkan migrasi `database/meetings.sql` pada database yang sama. Migrasi ini
 membuat `meetings` dan `meeting_participants`; peserta mereferensikan akun aktif
 dengan role `Karyawan` dari tabel `users`. Migrasi tidak dijalankan otomatis.
 
+Setelah migrasi meeting diterapkan, terapkan `database/follow-ups.sql`.
+Tabel tindak lanjut mereferensikan meeting dan pengguna, dengan status
+`belum_dimulai`, `proses`, atau `selesai`.
+
 ## Endpoint meeting
 
 Semua endpoint memakai session cookie SIPEMA. Frontend Vite di root meneruskan
@@ -98,10 +102,20 @@ path `/api` ke backend lokal di port 3000.
 | `DELETE` | `/api/meetings/:id` | Admin |
 | `GET` | `/api/meetings/:id/participants` | Role yang berhak melihat meeting |
 | `GET` | `/api/employees` | Admin, Sekretaris; hanya karyawan aktif |
+| `GET` | `/api/follow-ups` | Admin/Sekretaris: semua; Karyawan: tugas yang ditugaskan kepadanya |
+| `POST` | `/api/follow-ups` | Admin, Sekretaris |
+| `GET` | `/api/follow-ups/:id` | Admin/Sekretaris; Karyawan PIC tugas tersebut |
+| `PUT` | `/api/follow-ups/:id` | Admin, Sekretaris |
+| `PATCH` | `/api/follow-ups/:id` | Karyawan PIC, hanya memperbarui status |
+| `GET` | `/api/admin/dashboard-stats` | Admin |
 
 `GET /api/meetings` menerima filter `search`, `date` (`YYYY-MM-DD`), `status`
 (`terjadwal`, `berlangsung`, `selesai`, `dibatalkan`), `month`, `year`, dan
 `type` (`offline` atau `online`).
+
+`GET /api/admin/dashboard-stats?month=YYYY-MM` menghitung meeting pada bulan
+tersebut, tindak lanjut belum selesai, tindak lanjut selesai, dan seluruh akun
+pengguna langsung dari database.
 
 Koneksi database dibuka lewat connection pool di `lib/db.ts`. Jangan
 menambahkan kredensial ke source control.
