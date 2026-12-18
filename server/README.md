@@ -91,6 +91,11 @@ Setelah migrasi meeting diterapkan, terapkan `database/follow-ups.sql`.
 Tabel tindak lanjut mereferensikan meeting dan pengguna, dengan status
 `belum_dimulai`, `proses`, atau `selesai`.
 
+Untuk menyimpan konfigurasi hak akses Admin, terapkan migrasi
+`database/role-permissions.sql` setelah tabel `roles` tersedia. Migrasi ini
+menambah tabel konfigurasi dan mengisi nilai awal tanpa menimpa izin yang sudah
+tersimpan.
+
 ## Endpoint meeting
 
 Semua endpoint memakai session cookie SIPEMA. Frontend Vite di root meneruskan
@@ -115,6 +120,8 @@ path `/api` ke backend lokal di port 3000.
 | `PUT` | `/api/follow-ups/:id` | Admin, Sekretaris |
 | `PATCH` | `/api/follow-ups/:id` | Karyawan PIC, hanya memperbarui status |
 | `GET` | `/api/admin/dashboard-stats` | Admin |
+| `GET` | `/api/admin/permissions` | Admin |
+| `PUT` | `/api/admin/permissions` | Admin |
 
 `GET /api/meetings` menerima filter `search`, `date` (`YYYY-MM-DD`), `status`
 (`terjadwal`, `berlangsung`, `selesai`, `dibatalkan`), `month`, `year`, dan
