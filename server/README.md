@@ -80,7 +80,10 @@ server/
 ## Database meeting
 
 Setelah tabel `roles` dan `users` dari `database/schema.sql` tersedia,
-terapkan migrasi `database/meetings.sql` pada database yang sama. Migrasi ini
+terapkan migrasi `database/user-management.sql` untuk menambahkan metadata
+divisi pada tabel `users` yang sudah ada. Migrasi ini tidak membuat tabel baru.
+
+Selanjutnya terapkan migrasi `database/meetings.sql` pada database yang sama. Migrasi ini
 membuat `meetings` dan `meeting_participants`; peserta mereferensikan akun aktif
 dengan role `Karyawan` dari tabel `users`. Migrasi tidak dijalankan otomatis.
 
@@ -102,6 +105,10 @@ path `/api` ke backend lokal di port 3000.
 | `DELETE` | `/api/meetings/:id` | Admin |
 | `GET` | `/api/meetings/:id/participants` | Role yang berhak melihat meeting |
 | `GET` | `/api/employees` | Admin, Sekretaris; hanya karyawan aktif |
+| `GET` | `/api/users` | Admin |
+| `POST` | `/api/users` | Admin |
+| `PUT` | `/api/users/:id` | Admin |
+| `DELETE` | `/api/users/:id` | Admin; akun Admin tidak dapat dihapus |
 | `GET` | `/api/follow-ups` | Admin/Sekretaris: semua; Karyawan: tugas yang ditugaskan kepadanya |
 | `POST` | `/api/follow-ups` | Admin, Sekretaris |
 | `GET` | `/api/follow-ups/:id` | Admin/Sekretaris; Karyawan PIC tugas tersebut |
