@@ -1,19 +1,23 @@
+
 import { useEffect, useMemo, useState } from "react";
-import { ThemeProvider } from "@mui/material/styles";
+import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import FormHelperText from "@mui/material/FormHelperText";
+import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
-import Radio from "@mui/material/Radio";
-import RadioGroup from "@mui/material/RadioGroup";
 import Snackbar from "@mui/material/Snackbar";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -22,52 +26,122 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { sipemaTheme, WARNA } from "../../theme/sipemaTheme";
+import { useTheme } from "@mui/material/styles";
+
 import { animasiMasuk } from "../../theme/animasi";
+import {
+  ambilPengguna,
+  hapusPengguna,
+  simpanPengguna,
+} from "../../api/usersApi";
 
 /* ========================================
    TOKEN PENDUKUNG
-   ======================================== */
+======================================== */
 
-const FOKUS = "#ede9fe";
+const PALET = {
+  navy: "var(--users-navy)",
+  onNavy: "var(--users-on-navy)",
+  gold: "var(--users-gold)",
+  goldDark: "var(--users-gold-dark)",
+  goldText: "var(--users-gold-text)",
+  goldSoft: "var(--users-gold-soft)",
+  goldBorder: "var(--users-gold-border)",
+  paper: "var(--users-paper)",
+  surfaceAlt: "var(--users-surface-alt)",
+  hover: "var(--users-hover)",
+  border: "var(--users-border)",
+  borderSoft: "var(--users-border-soft)",
+  text: "var(--users-text)",
+  textMuted: "var(--users-text-muted)",
+  textSubtle: "var(--users-text-subtle)",
+  danger: "var(--users-danger)",
+  dangerSoft: "var(--users-danger-soft)",
+  dangerBorder: "var(--users-danger-border)",
+};
+
+function warnaUntukMode(mode) {
+  if (mode === "dark") {
+    return {
+      navy: "#F7FAFC",
+      onNavy: "#091827",
+      gold: "#D9B760",
+      goldDark: "#D9B760",
+      goldText: "#091827",
+      goldSoft: "#253B4F",
+      goldBorder: "#6D5B31",
+      paper: "#102940",
+      surfaceAlt: "#29465F",
+      hover: "#153750",
+      border: "#29465F",
+      borderSoft: "#213A50",
+      text: "#F7FAFC",
+      textMuted: "#B9C7D6",
+      textSubtle: "#9EB1C2",
+      danger: "#FFB4AB",
+      dangerSoft: "#4A2A2A",
+      dangerBorder: "#6D302D",
+    };
+  }
+
+  return {
+    navy: "#091827",
+    onNavy: "#FFFFFF",
+    gold: "#D9B760",
+    goldDark: "#B98A2E",
+    goldText: "#091827",
+    goldSoft: "#FBF6E8",
+    goldBorder: "#E8D8AC",
+    paper: "#FFFFFF",
+    surfaceAlt: "#E8EDF2",
+    hover: "#F8FAFC",
+    border: "#DCE5EF",
+    borderSoft: "#EEF2F5",
+    text: "#102A43",
+    textMuted: "#566B80",
+    textSubtle: "#718196",
+    danger: "#B42318",
+    dangerSoft: "#FEF3F2",
+    dangerBorder: "#F2C6C4",
+  };
+}
 
 /* ========================================
-   ICON (SVG inline, sama seperti gaya SIPEMA)
-   ======================================== */
+   ICON
+======================================== */
 
 function IkonCari() {
   return (
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="11" cy="11" r="8" />
       <line x1="21" y1="21" x2="16.65" y2="16.65" />
     </svg>
   );
 }
 
-/* PERBAIKAN: menerima className supaya MUI bisa memposisikan panah
-   (class .MuiSelect-icon) di sisi kanan kotak dropdown. */
-function IkonPanah({ className }) {
+function IkonTambah() {
   return (
     <svg
-      className={className}
       viewBox="0 0 24 24"
       width="16"
       height="16"
       fill="none"
-      stroke={WARNA.ungu}
-      strokeWidth="2"
+      stroke="currentColor"
+      strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  );
-}
-
-function IkonTambah() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="5" y1="12" x2="19" y2="12" />
     </svg>
@@ -76,7 +150,17 @@ function IkonTambah() {
 
 function IkonHapus() {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <polyline points="3 6 5 6 21 6" />
       <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
     </svg>
@@ -84,32 +168,11 @@ function IkonHapus() {
 }
 
 /* ========================================
-   DATA & KONSTANTA
-   ======================================== */
-
-const DIVISI_LIST = [
-  "Umum",
-  "Sekretariat",
-  "Teknologi Informasi",
-  "Keuangan",
-  "HRD",
-  "Operasional",
-];
+   DATA DAN KONSTANTA
+======================================== */
 
 const PERAN_LIST = ["Admin", "Sekretaris", "Karyawan"];
-
-const FILTER_PERAN = ["Semua peran", ...PERAN_LIST];
-
-const DATA_AWAL = [
-  { id: 1, nama: "Rina Marlina", username: "rina.marlina", divisi: "Sekretariat", peran: "Admin" },
-  { id: 2, nama: "Budi Santoso", username: "budi.santoso", divisi: "Teknologi Informasi", peran: "Karyawan" },
-  { id: 3, nama: "Siti Rahmawati", username: "siti.rahmawati", divisi: "Sekretariat", peran: "Sekretaris" },
-  { id: 4, nama: "Andi Prasetyo", username: "andi.prasetyo", divisi: "Operasional", peran: "Karyawan" },
-  { id: 5, nama: "Dewi Lestari", username: "dewi.lestari", divisi: "Keuangan", peran: "Karyawan" },
-  { id: 6, nama: "Fajar Nugroho", username: "fajar.nugroho", divisi: "HRD", peran: "Karyawan" },
-  { id: 7, nama: "Maya Puspita", username: "maya.puspita", divisi: "Umum", peran: "Karyawan" },
-  { id: 8, nama: "Rizky Ananda", username: "rizky.ananda", divisi: "Teknologi Informasi", peran: "Karyawan" },
-];
+const FILTER_PERAN = ["Semua", ...PERAN_LIST];
 
 const FORM_AWAL = {
   nama: "",
@@ -124,12 +187,12 @@ function inisial(nama) {
 }
 
 /* ========================================
-   STYLE OBJECT (MUI sx)
-   ======================================== */
+   STYLE
+======================================== */
 
 const gayaHeader = (mounted) => ({
   minHeight: "auto",
-  marginBottom: "24px",
+  marginBottom: "20px",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -137,36 +200,36 @@ const gayaHeader = (mounted) => ({
   flexWrap: "wrap",
   "& h1": {
     margin: 0,
-    color: WARNA.teksGelap,
-    fontSize: 28,
+    color: PALET.navy,
+    fontSize: 23,
     fontWeight: 800,
-    letterSpacing: "-0.8px",
+    letterSpacing: "-0.4px",
     lineHeight: 1.2,
   },
   "& p": {
-    margin: "8px 0 0",
-    color: WARNA.teksRedup,
-    fontSize: 13,
+    margin: "4px 0 0",
+    color: PALET.textMuted,
+    fontSize: 11,
     lineHeight: 1.6,
   },
   "@media (max-width:700px)": {
     flexDirection: "column",
     alignItems: "flex-start",
-    gap: "14px",
-    marginBottom: "22px",
-    "& h1": { fontSize: 23 },
+    gap: "10px",
+    marginBottom: "16px",
   },
   ...(mounted ? animasiMasuk("0ms") : {}),
 });
 
 const gayaKartu = (mounted) => ({
   minWidth: 0,
-  padding: "22px",
-  border: `1px solid ${WARNA.garis}`,
-  borderRadius: "12px",
-  backgroundColor: "#ffffff",
-  boxShadow: "0 1px 3px rgba(30, 20, 48, 0.02)",
-  "@media (max-width:700px)": { padding: "16px 12px" },
+  padding: "16px",
+  border: `1px solid ${PALET.border}`,
+  borderRadius: "10px",
+  backgroundColor: PALET.paper,
+  "@media (max-width:700px)": {
+    padding: "12px",
+  },
   ...(mounted ? animasiMasuk("80ms") : {}),
 });
 
@@ -176,105 +239,100 @@ const gayaTombolUtama = {
   gap: "8px",
   flexShrink: 0,
   padding: "11px 16px",
-  minHeight: 0,
+  minHeight: 44,
   border: 0,
   borderRadius: "9px",
-  backgroundColor: WARNA.ungu,
-  color: "#ffffff",
+  backgroundColor: PALET.gold,
+  color: PALET.goldText,
   fontSize: 12,
   fontWeight: 700,
-  "&:hover": { backgroundColor: WARNA.unguHover },
-  "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
+  "&:hover": {
+    backgroundColor: "#E1C572",
+  },
+  "&:active": {
+    backgroundColor: PALET.goldDark,
+  },
+  "&:focus-visible": {
+    outline: `2px solid ${PALET.navy}`,
+    outlineOffset: 2,
+  },
 };
 
 const gayaTombolBatal = {
   padding: "10px 16px",
-  minHeight: 0,
-  border: "1px solid #e7dcfa",
+  minHeight: 44,
+  border: `1px solid ${PALET.border}`,
   borderRadius: "9px",
-  backgroundColor: "#ffffff",
-  color: WARNA.ungu,
+  backgroundColor: PALET.paper,
+  color: PALET.navy,
   fontSize: 12,
   fontWeight: 600,
-  "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
-  "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
+  "&:hover": {
+    backgroundColor: PALET.hover,
+    borderColor: PALET.navy,
+  },
+  "&:active": {
+    backgroundColor: PALET.goldSoft,
+  },
+  "&:focus-visible": {
+    outline: `2px solid ${PALET.navy}`,
+    outlineOffset: 2,
+  },
 };
 
 const gayaTombolBahaya = {
   padding: "10px 16px",
-  minHeight: 0,
+  minHeight: 44,
   border: 0,
   borderRadius: "9px",
-  backgroundColor: WARNA.bahaya,
+  backgroundColor: PALET.danger,
   color: "#ffffff",
   fontSize: 12,
   fontWeight: 700,
-  "&:hover": { backgroundColor: "#a93a45" },
-};
-
-const gayaTombolKembali = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "6px",
-  margin: "0 0 14px",
-  padding: 0,
-  minHeight: 0,
-  border: 0,
-  backgroundColor: "transparent",
-  color: WARNA.ungu,
-  fontSize: 11,
-  fontWeight: 700,
-  "&:hover": { backgroundColor: "transparent", color: WARNA.unguHover },
-  "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 3 },
+  "&:hover": {
+    backgroundColor: "#8F1D14",
+  },
+  "&:active": {
+    backgroundColor: "#73180F",
+  },
 };
 
 const gayaCari = {
   width: "100%",
-  maxWidth: "320px",
-  "& .MuiOutlinedInput-root": { height: 42 },
-  "& .MuiOutlinedInput-input": { padding: "11px 13px" },
-  "& .MuiInputAdornment-root": { marginRight: "10px", color: WARNA.unguLight },
-  "@media (max-width:700px)": { maxWidth: "none" },
-};
-
-/* PERBAIKAN: lebar kotak mengikuti isi (fit-content), minWidth agar tidak
-   berubah-ubah saat pilihan diganti, dan panah diberi jarak dari pinggir. */
-const gayaFilter = {
-  width: "fit-content",
+  maxWidth: "none",
   "& .MuiOutlinedInput-root": {
-    height: 42,
-    width: "fit-content",
-    minWidth: 150,
+    height: 40,
+    borderRadius: "7px",
   },
-  "& .MuiSelect-select.MuiOutlinedInput-input": {
-    padding: "11px 40px 11px 14px",
-    fontWeight: 600,
-    minWidth: 0,
+  "& .MuiOutlinedInput-input": {
+    padding: "9px 12px",
+    fontSize: 11,
   },
-  "& .MuiSelect-icon": { right: 14, color: WARNA.ungu },
-};
-
-const gayaSel = {
-  "& .MuiOutlinedInput-input": { fontWeight: 600, color: WARNA.teks },
-};
-
-const gayaBadgeTotal = {
-  height: "auto",
-  padding: "6px 10px",
-  border: `1px solid ${WARNA.unguGaris}`,
-  borderRadius: "8px",
-  backgroundColor: WARNA.unguSoft,
-  color: WARNA.ungu,
-  fontSize: 11,
-  fontWeight: 600,
+  "& .MuiInputAdornment-root": {
+    marginRight: "8px",
+    color: PALET.textSubtle,
+  },
 };
 
 const gayaPeranBadge = (peran) => {
   const gaya = {
-    Admin: { backgroundColor: WARNA.ungu, borderColor: WARNA.ungu, color: "#ffffff" },
-    Sekretaris: { backgroundColor: WARNA.unguSoft, borderColor: WARNA.unguGaris, color: WARNA.ungu },
-    Karyawan: { backgroundColor: "#f6f4fb", borderColor: WARNA.garis, color: WARNA.teksRedup },
+    Admin: {
+      backgroundColor: PALET.navy,
+      borderColor: PALET.navy,
+      color: PALET.onNavy,
+    },
+    Sekretaris: {
+      backgroundColor: PALET.goldSoft,
+      borderColor: PALET.goldBorder,
+      color: PALET.navy,
+    },
+    Karyawan: {
+      backgroundColor: PALET.surfaceAlt,
+      borderColor: PALET.border,
+      color: PALET.textMuted,
+    },
   }[peran];
+
   return {
     height: "auto",
     padding: "5px 10px",
@@ -286,99 +344,99 @@ const gayaPeranBadge = (peran) => {
   };
 };
 
-const gayaTombolUbah = {
-  flexShrink: 0,
-  padding: "7px 12px",
-  minHeight: 0,
-  border: "1px solid #e7dcfa",
-  borderRadius: "8px",
-  backgroundColor: "#ffffff",
-  color: WARNA.ungu,
-  fontSize: 11,
-  fontWeight: 600,
-  "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
-};
-
-const gayaTombolHapus = {
-  flexShrink: 0,
-  padding: "7px 12px",
-  minHeight: 0,
-  border: `1px solid ${WARNA.garisHalus}`,
-  borderRadius: "8px",
-  backgroundColor: "#ffffff",
-  color: "#746482",
-  fontSize: 11,
-  fontWeight: 600,
-  "&:hover": {
-    backgroundColor: WARNA.bahayaSoft,
-    borderColor: WARNA.bahayaGaris,
-    color: WARNA.bahaya,
-  },
-};
-
-const gayaSelPeran = (terpilih) => ({
-  minWidth: 160,
-  padding: "12px 14px",
-  display: "flex",
-  alignItems: "center",
-  gap: "10px",
-  border: `1.5px solid ${terpilih ? WARNA.ungu : WARNA.garis}`,
-  borderRadius: "11px",
-  backgroundColor: terpilih ? WARNA.unguSoft : "#ffffff",
-  boxShadow: terpilih ? `0 0 0 3px ${FOKUS}` : "none",
-  cursor: "pointer",
-  transition: "border-color 0.2s, background 0.2s, box-shadow 0.2s",
-  "&:hover": { borderColor: terpilih ? WARNA.ungu : "#ddd3ff" },
-  "@media (max-width:700px)": { minWidth: 0, flex: 1 },
-});
-
 const gayaLabelField = {
-  color: WARNA.teksLabel,
-  fontSize: 12,
+  color: PALET.text,
+  fontSize: 11,
   fontWeight: 700,
 };
 
 const gayaTabel = {
   width: "100%",
-  minWidth: 640,
+  minWidth: 0,
+  tableLayout: "fixed",
   borderCollapse: "collapse",
   "& thead th": {
-    padding: "0 12px 11px",
-    borderBottom: `1px solid ${WARNA.garis}`,
-    color: WARNA.teksRedupLembut,
+    padding: "0 8px 11px",
+    borderBottom: `1px solid ${PALET.border}`,
+    color: PALET.textMuted,
     fontSize: 10,
     fontWeight: 750,
-    letterSpacing: "1.1px",
+    letterSpacing: "0.4px",
     textTransform: "uppercase",
     textAlign: "left",
     whiteSpace: "nowrap",
   },
   "& tbody td": {
-    padding: "13px 12px",
-    borderBottom: `1px solid ${WARNA.garisBaris}`,
-    color: WARNA.teks,
+    padding: "8px",
+    borderBottom: `1px solid ${PALET.borderSoft}`,
+    color: PALET.text,
     fontSize: 12,
     verticalAlign: "middle",
   },
-  "& tbody tr": { transition: "background 150ms ease" },
-  "& tbody tr:hover": { backgroundColor: "#faf8ff" },
-  "& tbody tr:last-child td": { borderBottom: 0 },
+  "& tbody tr": {
+    transition: "background 150ms ease",
+  },
+  "& tbody tr:hover": {
+    backgroundColor: PALET.hover,
+  },
+  "& tbody tr:last-child td": {
+    borderBottom: 0,
+  },
+  "& .MuiTableCell-root.kolom-aksi": {
+    width: "18%",
+    textAlign: "center",
+    verticalAlign: "middle",
+    paddingLeft: "4px",
+    paddingRight: "4px",
+  },
+  "@media (max-width:700px)": {
+    "& th:nth-of-type(1), & td:nth-of-type(1)": {
+      width: "40%",
+    },
+    "& th:nth-of-type(2), & td:nth-of-type(2)": {
+      display: "none",
+    },
+    "& th:nth-of-type(3), & td:nth-of-type(3)": {
+      width: "24%",
+    },
+    "& .MuiTableCell-root.kolom-aksi": {
+      width: "36%",
+      padding: "4px 2px",
+    },
+    "& tbody td:first-of-type": {
+      paddingLeft: "4px",
+    },
+  },
 };
 
 /* ========================================
-   KOMPONEN PENDUKUNG
-   ======================================== */
+   FIELD FORM
+======================================== */
 
 function Field({ htmlFor, label, children }) {
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: "7px" }}>
-      <Typography component="label" htmlFor={htmlFor} sx={gayaLabelField}>
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "7px",
+      }}
+    >
+      <Typography
+        component="label"
+        htmlFor={htmlFor}
+        sx={gayaLabelField}
+      >
         {label}
       </Typography>
       {children}
     </Box>
   );
 }
+
+/* ========================================
+   TABEL PENGGUNA
+======================================== */
 
 function TabelPengguna({
   mounted,
@@ -391,278 +449,436 @@ function TabelPengguna({
   onTambah,
   onUbah,
   onHapus,
+  formPanel,
+  actionsDisabled,
+  sedangMemuat,
+  errorMemuat,
+  onMuatUlang,
 }) {
+  const labelKosong =
+    cari.trim() || peranFilter !== "Semua"
+      ? "Pengguna tidak ditemukan"
+      : "Belum ada pengguna";
+
   return (
-    <>
-      <Box component="header" sx={gayaHeader(mounted)}>
-        <Box sx={{ minWidth: 0 }}>
-          <h1>Data pengguna</h1>
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: formPanel
+          ? {
+              xs: "minmax(0, 1fr)",
+              md: "minmax(0, 1fr) 300px",
+            }
+          : "minmax(0, 1fr)",
+        alignItems: "start",
+        gap: "16px",
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Box component="header" sx={gayaHeader(mounted)}>
+          <Box sx={{ minWidth: 0 }}>
+            <h1>Data pengguna</h1>
+            <p>Kelola akun dan akses pengguna SIPEMA.</p>
+          </Box>
+
+          <Button
+            variant="contained"
+            disableElevation
+            startIcon={<IkonTambah />}
+            onClick={onTambah}
+            disabled={actionsDisabled}
+            sx={gayaTombolUtama}
+          >
+            Tambah pengguna
+          </Button>
         </Box>
-        <Button
-          variant="contained"
-          disableElevation
-          startIcon={<IkonTambah />}
-          onClick={onTambah}
-          sx={gayaTombolUtama}
-        >
-          Tambah pengguna
-        </Button>
-      </Box>
 
-      <Box component="section" sx={gayaKartu(mounted)}>
         <Box
-          sx={{
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            flexWrap: "wrap",
-            mb: "18px",
-          }}
+          component="section"
+          aria-label="Daftar pengguna"
+          sx={gayaKartu(mounted)}
         >
-          <TextField
-            size="small"
-            value={cari}
-            onChange={(event) => setCari(event.target.value)}
-            placeholder="Cari nama atau username"
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <IkonCari />
-                  </InputAdornment>
-                ),
-              },
-              htmlInput: { "aria-label": "Cari nama atau username" },
-            }}
-            sx={gayaCari}
-          />
-
           <Box
             sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              flexWrap: "wrap",
-              "@media (max-width:700px)": {
-                width: "100%",
-                justifyContent: "space-between",
-              },
+              width: "100%",
+              borderBottom: `1px solid ${PALET.border}`,
+              mb: "14px",
             }}
           >
-            <TextField
-              select
-              size="small"
+            <Tabs
               value={peranFilter}
-              onChange={(event) => setPeranFilter(event.target.value)}
-              slotProps={{
-                select: {
-                  IconComponent: IkonPanah,
-                  "aria-label": "Filter peran pengguna",
+              onChange={(_event, value) => setPeranFilter(value)}
+              variant="scrollable"
+              scrollButtons={false}
+              aria-label="Filter pengguna berdasarkan peran"
+              sx={{
+                minHeight: 44,
+                "& .MuiTabs-indicator": {
+                  height: 2,
+                  backgroundColor: PALET.goldDark,
+                },
+                "& .MuiTab-root": {
+                  minWidth: 0,
+                  minHeight: 44,
+                  padding: "8px 12px",
+                  color: PALET.textMuted,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  textTransform: "none",
+                  cursor: "pointer",
+                },
+                "& .MuiTab-root.Mui-selected": {
+                  color: PALET.navy,
+                  fontWeight: 750,
+                },
+                "& .MuiTab-root:hover": {
+                  backgroundColor: PALET.goldSoft,
+                },
+                "& .MuiTab-root:active": {
+                  backgroundColor: PALET.goldBorder,
+                },
+                "& .MuiTabs-flexContainer": {
+                  gap: "4px",
                 },
               }}
-              sx={{ ...gayaFilter, ...gayaSel }}
             >
-              {FILTER_PERAN.map((peran) => (
-                <MenuItem key={peran} value={peran}>
-                  {peran}
-                </MenuItem>
-              ))}
-            </TextField>
+              {FILTER_PERAN.map((peran) => {
+                const jumlah =
+                  peran === "Semua"
+                    ? daftarPengguna.length
+                    : daftarPengguna.filter(
+                        (item) => item.peran === peran,
+                      ).length;
 
-            <Chip
-              label={`${daftarTersaring.length} pengguna`}
-              variant="outlined"
-              sx={gayaBadgeTotal}
+                return (
+                  <Tab
+                    key={peran}
+                    value={peran}
+                    label={`${peran} (${jumlah})`}
+                    id={`pengguna-tab-${peran.toLowerCase()}`}
+                    aria-controls="pengguna-tabpanel"
+                  />
+                );
+              })}
+            </Tabs>
+          </Box>
+
+          <Box sx={{ mb: "14px" }}>
+            <TextField
+              size="small"
+              value={cari}
+              onChange={(event) => setCari(event.target.value)}
+              placeholder="Nama atau username"
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <IkonCari />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+              sx={gayaCari}
             />
           </Box>
-        </Box>
 
-        {daftarTersaring.length === 0 ? (
+          <Box
+            id="pengguna-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`pengguna-tab-${peranFilter.toLowerCase()}`}
+            sx={{ minWidth: 0 }}
+          >
+            {sedangMemuat ? (
+              <Box
+                role="status"
+                aria-live="polite"
+                sx={{
+                  minHeight: 180,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "10px",
+                  color: PALET.textMuted,
+                  fontSize: 12,
+                }}
+              >
+                <CircularProgress
+                  size={18}
+                  sx={{ color: PALET.goldDark }}
+                />
+                Memuat data pengguna...
+              </Box>
+            ) : errorMemuat ? (
+              <Box
+                sx={{
+                  minHeight: 180,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "12px",
+                  textAlign: "center",
+                }}
+              >
+                <Typography
+                  role="alert"
+                  sx={{
+                    color: PALET.danger,
+                    fontSize: 12,
+                  }}
+                >
+                  {errorMemuat}
+                </Typography>
+
+                <Button
+                  variant="outlined"
+                  onClick={onMuatUlang}
+                  sx={gayaTombolBatal}
+                >
+                  Coba lagi
+                </Button>
+              </Box>
+            ) : daftarTersaring.length === 0 ? (
+              <Box
+                sx={{
+                  minHeight: 180,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  textAlign: "center",
+                  gap: "6px",
+                }}
+              >
+                <Typography
+                  component="h2"
+                  sx={{
+                    color: PALET.navy,
+                    fontSize: 14,
+                    fontWeight: 700,
+                  }}
+                >
+                  {labelKosong}
+                </Typography>
+
+                <Typography
+                  sx={{
+                    color: PALET.textMuted,
+                    fontSize: 11,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {labelKosong === "Belum ada pengguna"
+                    ? "Belum ada akun yang terdaftar."
+                    : "Coba ubah kata kunci pencarian atau pilih peran lain."}
+                </Typography>
+              </Box>
+            ) : (
+              <TableContainer
+                sx={{
+                  width: "100%",
+                  overflowX: "auto",
+                }}
+              >
+                <Table size="small" sx={gayaTabel}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Pengguna</TableCell>
+                      <TableCell className="kolom-divisi">
+                        Divisi
+                      </TableCell>
+                      <TableCell>Peran</TableCell>
+                      <TableCell className="kolom-aksi" align="center">
+                        Aksi
+                      </TableCell>
+                    </TableRow>
+                  </TableHead>
+
+                  <TableBody>
+                    {daftarTersaring.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "11px",
+                              minWidth: 0,
+                            }}
+                          >
+                            <Avatar
+                              sx={{
+                                width: 32,
+                                height: 32,
+                                flexShrink: 0,
+                                backgroundColor: PALET.surfaceAlt,
+                                color: PALET.navy,
+                                fontSize: 12,
+                                fontWeight: 750,
+                              }}
+                            >
+                              {inisial(item.nama)}
+                            </Avatar>
+
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography
+                                component="strong"
+                                sx={{
+                                  display: "block",
+                                  color: PALET.text,
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  lineHeight: 1.35,
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                {item.nama}
+                              </Typography>
+
+                              <Typography
+                                component="small"
+                                sx={{
+                                  display: "block",
+                                  marginTop: "2px",
+                                  color: PALET.textSubtle,
+                                  fontSize: 10,
+                                  lineHeight: 1.4,
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                @{item.username}
+                              </Typography>
+                            </Box>
+                          </Box>
+                        </TableCell>
+
+                        <TableCell className="kolom-divisi">
+                          <Typography
+                            component="span"
+                            sx={{
+                              color: PALET.textMuted,
+                              fontSize: 11,
+                            }}
+                          >
+                            {item.divisi || "Belum diisi"}
+                          </Typography>
+                        </TableCell>
+
+                        <TableCell>
+                          <Chip
+                            label={item.peran}
+                            variant="outlined"
+                            sx={gayaPeranBadge(item.peran)}
+                          />
+                        </TableCell>
+
+                        <TableCell className="kolom-aksi" align="center">
+                          <Box
+                            sx={{
+                              width: "fit-content",
+                              margin: "0 auto",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "2px",
+                            }}
+                          >
+                            <IconButton
+                              aria-label={`Ubah ${item.nama}`}
+                              title={`Ubah ${item.nama}`}
+                              onClick={() => onUbah(item)}
+                              disabled={actionsDisabled}
+                              sx={{
+                                width: 40,
+                                height: 40,
+                                color: PALET.navy,
+                                borderRadius: "7px",
+                                flexShrink: 0,
+                                "&:hover": {
+                                  backgroundColor: PALET.goldSoft,
+                                },
+                                "&:active": {
+                                  backgroundColor: PALET.goldBorder,
+                                },
+                                "&:focus-visible": {
+                                  outline: `2px solid ${PALET.goldDark}`,
+                                },
+                              }}
+                            >
+                              <EditOutlinedIcon
+                                fontSize="small"
+                                aria-hidden="true"
+                              />
+                            </IconButton>
+
+                            {item.peran !== "Admin" && (
+                              <IconButton
+                                aria-label={`Hapus ${item.nama}`}
+                                title={`Hapus ${item.nama}`}
+                                onClick={() => onHapus(item)}
+                                disabled={actionsDisabled}
+                                sx={{
+                                  width: 40,
+                                  height: 40,
+                                  color: PALET.textSubtle,
+                                  borderRadius: "7px",
+                                  flexShrink: 0,
+                                  "&:hover": {
+                                    backgroundColor: PALET.dangerSoft,
+                                    color: PALET.danger,
+                                  },
+                                  "&:active": {
+                                    backgroundColor: PALET.dangerBorder,
+                                  },
+                                  "&:focus-visible": {
+                                    outline: `2px solid ${PALET.danger}`,
+                                  },
+                                }}
+                              >
+                                <DeleteOutlineOutlinedIcon
+                                  fontSize="small"
+                                  aria-hidden="true"
+                                />
+                              </IconButton>
+                            )}
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Box>
+
           <Box
             sx={{
-              padding: "40px 20px",
+              marginTop: "12px",
+              paddingTop: "10px",
+              borderTop: `1px solid ${PALET.border}`,
               display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              textAlign: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+              flexWrap: "wrap",
+              color: PALET.textSubtle,
+              fontSize: 10,
             }}
           >
-            <Box
-              sx={{
-                width: 56,
-                height: 56,
-                marginBottom: "16px",
-                display: "grid",
-                placeItems: "center",
-                borderRadius: "18px",
-                background: `linear-gradient(135deg, ${WARNA.unguLight}, ${WARNA.ungu})`,
-                boxShadow: "0 8px 20px rgba(109, 40, 217, 0.15)",
-                color: "#ffffff",
-                fontSize: 26,
-                fontWeight: 800,
-              }}
-            >
-              ?
-            </Box>
-            <Typography
-              component="h3"
-              sx={{ margin: 0, color: "#302040", fontSize: 15, fontWeight: 700, lineHeight: 1.4 }}
-            >
-              Pengguna tidak ditemukan
-            </Typography>
-            <Typography
-              component="p"
-              sx={{ margin: "8px 0 0", color: "#90869e", fontSize: 12, lineHeight: 1.6 }}
-            >
-              Coba ubah kata kunci pencarian atau filter peran.
-            </Typography>
+            <span>
+              Menampilkan {daftarTersaring.length} dari{" "}
+              {daftarPengguna.length} pengguna
+            </span>
           </Box>
-        ) : (
-          <TableContainer sx={{ width: "100%", overflowX: "auto" }}>
-            <Table size="small" sx={gayaTabel}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Pengguna</TableCell>
-                  <TableCell>Divisi</TableCell>
-                  <TableCell>Peran</TableCell>
-                  <TableCell align="right">Aksi</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {daftarTersaring.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "11px",
-                          minWidth: 0,
-                        }}
-                      >
-                        <Avatar
-                          sx={{
-                            width: 36,
-                            height: 36,
-                            backgroundColor:
-                              item.peran === "Admin" ? "transparent" : "#eee7ff",
-                            backgroundImage:
-                              item.peran === "Admin"
-                                ? `linear-gradient(135deg, ${WARNA.unguLight}, ${WARNA.ungu})`
-                                : "none",
-                            color: item.peran === "Admin" ? "#ffffff" : WARNA.ungu,
-                            fontSize: 14,
-                            fontWeight: 750,
-                          }}
-                        >
-                          {inisial(item.nama)}
-                        </Avatar>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography
-                            component="strong"
-                            sx={{
-                              display: "block",
-                              color: WARNA.teks,
-                              fontSize: 12,
-                              fontWeight: 700,
-                              lineHeight: 1.35,
-                            }}
-                          >
-                            {item.nama}
-                          </Typography>
-                          <Typography
-                            component="small"
-                            sx={{
-                              display: "block",
-                              marginTop: "2px",
-                              color: WARNA.teksRedupLembut,
-                              fontSize: 10,
-                              lineHeight: 1.4,
-                            }}
-                          >
-                            @{item.username}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    </TableCell>
-                    <TableCell>
-                      <Typography
-                        component="span"
-                        sx={{
-                          color: WARNA.teksRedup,
-                          fontSize: 12,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {item.divisi}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={item.peran}
-                        variant="outlined"
-                        sx={gayaPeranBadge(item.peran)}
-                      />
-                    </TableCell>
-                    <TableCell align="right">
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "flex-end",
-                          gap: "7px",
-                        }}
-                      >
-                        <Button
-                          variant="outlined"
-                          disableElevation
-                          onClick={() => onUbah(item)}
-                          sx={gayaTombolUbah}
-                        >
-                          Ubah
-                        </Button>
-                        {item.peran !== "Admin" && (
-                          <Button
-                            variant="outlined"
-                            disableElevation
-                            onClick={() => onHapus(item)}
-                            sx={gayaTombolHapus}
-                          >
-                            Hapus
-                          </Button>
-                        )}
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-
-        <Box
-          sx={{
-            marginTop: "18px",
-            paddingTop: "14px",
-            borderTop: `1px solid ${WARNA.garisFooter}`,
-            display: "flex",
-            justifyContent: "space-between",
-            gap: "12px",
-            flexWrap: "wrap",
-            color: WARNA.teksAbu,
-            fontSize: 10,
-          }}
-        >
-          <span>
-            Menampilkan {daftarTersaring.length} dari {daftarPengguna.length} pengguna
-          </span>
         </Box>
       </Box>
-    </>
+
+      {formPanel}
+    </Box>
   );
 }
+
+/* ========================================
+   FORM PENGGUNA
+======================================== */
 
 function FormPengguna({
   mounted,
@@ -674,251 +890,245 @@ function FormPengguna({
   adminSedangDiedit,
   pesanError,
   idEdit,
+  opsiDivisi,
+  sedangMenyimpan,
 }) {
-  return (
-    <>
-      <Box component="header" sx={gayaHeader(mounted)}>
-        <Box sx={{ minWidth: 0 }}>
-          <Button disableElevation onClick={onKembali} sx={gayaTombolKembali}>
-            ← Kembali
-          </Button>
-          <h1>Form pengguna</h1>
-        </Box>
-      </Box>
+  const judulForm =
+    idEdit === null ? "Tambah pengguna" : "Ubah pengguna";
 
-      <Box component="section" sx={gayaKartu(mounted)}>
+  return (
+    <Box
+      component="aside"
+      aria-labelledby="judul-form-pengguna"
+      sx={{
+        ...gayaKartu(mounted),
+        borderTop: `3px solid ${PALET.gold}`,
+        padding: "16px",
+      }}
+    >
+      <Typography
+        id="judul-form-pengguna"
+        component="h2"
+        sx={{
+          margin: "0 0 14px",
+          color: PALET.navy,
+          fontSize: 15,
+          fontWeight: 750,
+        }}
+      >
+        {judulForm}
+      </Typography>
+
+      <Box
+        component="form"
+        onSubmit={onSubmit}
+        noValidate
+        aria-label={judulForm}
+        sx={{
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+        }}
+      >
         <Box
-          component="form"
-          onSubmit={onSubmit}
-          noValidate
           sx={{
             width: "100%",
-            display: "flex",
-            flexDirection: "column",
-            gap: "22px",
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr)",
+            gap: "12px",
           }}
         >
-          <Box
-            sx={{
-              width: "100%",
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
-              gap: "18px 20px",
-            }}
-          >
-            <Field htmlFor="pengguna-nama" label="Nama lengkap">
-              <TextField
-                id="pengguna-nama"
-                size="small"
-                value={form.nama}
-                onChange={ubahField("nama")}
-                placeholder="Budi Santoso"
-                autoComplete="off"
-                fullWidth
-                required
-              />
-            </Field>
-
-            <Field htmlFor="pengguna-divisi" label="Divisi">
-              <TextField
-                id="pengguna-divisi"
-                size="small"
-                value={form.divisi}
-                onChange={ubahField("divisi")}
-                placeholder="Teknologi Informasi"
-                autoComplete="off"
-                fullWidth
-                required
-                slotProps={{ htmlInput: { list: "pengguna-daftar-divisi" } }}
-              />
-              <datalist id="pengguna-daftar-divisi">
-                {DIVISI_LIST.map((divisi) => (
-                  <option key={divisi} value={divisi} />
-                ))}
-              </datalist>
-            </Field>
-
-            <Field htmlFor="pengguna-username" label="Username">
-              <TextField
-                id="pengguna-username"
-                size="small"
-                value={form.username}
-                onChange={ubahField("username")}
-                placeholder="budi.santoso"
-                autoComplete="off"
-                fullWidth
-                required
-              />
-            </Field>
-
-            <Field htmlFor="pengguna-sandi" label={idEdit === null ? "Kata sandi" : "Kata sandi"}>
-              <TextField
-                id="pengguna-sandi"
-                size="small"
-                type="password"
-                value={form.sandi}
-                onChange={ubahField("sandi")}
-                placeholder={idEdit === null ? "Isi kata sandi" : "Kosongkan jika tidak diubah"}
-                autoComplete="new-password"
-                fullWidth
-                required={idEdit === null}
-              />
-              <FormHelperText sx={{ margin: 0 }}>
-                {idEdit === null ? "Wajib diisi untuk pengguna baru." : "Biarkan kosong jika tidak ingin mengubah kata sandi."}
-              </FormHelperText>
-            </Field>
-          </Box>
-
-          <Field label="Peran">
-            <RadioGroup
-              row
-              value={form.peran}
-              onChange={ubahField("peran")}
-              aria-label="Pilih peran pengguna"
-              sx={{ display: "flex", gap: "10px", flexWrap: "wrap" }}
-            >
-              {opsiPeran.map((peran) => {
-                const terkunci = adminSedangDiedit && peran === "Admin";
-                const terpilih = form.peran === peran;
-                return (
-                  <Box
-                    key={peran}
-                    component="label"
-                    sx={{
-                      ...gayaSelPeran(terpilih),
-                      opacity: terkunci ? 0.85 : 1,
-                      cursor: terkunci ? "not-allowed" : "pointer",
-                    }}
-                  >
-                    <Radio
-                      value={peran}
-                      disabled={terkunci}
-                      disableRipple
-                      size="small"
-                      sx={{
-                        p: 0,
-                        color: "#d8ccff",
-                        "&.Mui-checked": { color: WARNA.ungu },
-                        "&.Mui-disabled": { color: "#d8ccff" },
-                        "&.Mui-disabled.Mui-checked": { color: WARNA.ungu },
-                      }}
-                      icon={
-                        <Box
-                          sx={{
-                            width: 16,
-                            height: 16,
-                            border: "1.5px solid #d8ccff",
-                            borderRadius: "50%",
-                            backgroundColor: "#ffffff",
-                          }}
-                        />
-                      }
-                      checkedIcon={
-                        <Box
-                          sx={{
-                            width: 16,
-                            height: 16,
-                            border: `1.5px solid ${WARNA.ungu}`,
-                            borderRadius: "50%",
-                            backgroundColor: "#ffffff",
-                            display: "grid",
-                            placeItems: "center",
-                            "&::after": {
-                              content: '""',
-                              width: 8,
-                              height: 8,
-                              borderRadius: "50%",
-                              backgroundColor: WARNA.ungu,
-                            },
-                          }}
-                        />
-                      }
-                    />
-                    <Typography
-                      component="span"
-                      sx={{ color: WARNA.teks, fontSize: 12, fontWeight: 600 }}
-                    >
-                      {peran}
-                    </Typography>
-                  </Box>
-                );
-              })}
-            </RadioGroup>
-            <FormHelperText sx={{ margin: 0 }}>
-              {adminSedangDiedit && " Peran admin tidak dapat diubah."}
-            </FormHelperText>
+          <Field htmlFor="pengguna-nama" label="Nama lengkap">
+            <TextField
+              id="pengguna-nama"
+              size="small"
+              value={form.nama}
+              onChange={ubahField("nama")}
+              placeholder="Nama lengkap"
+              autoComplete="off"
+              fullWidth
+              required
+            />
           </Field>
 
-          {pesanError && (
-            <Box
-              role="alert"
-              sx={{
-                margin: 0,
-                padding: "10px 13px",
-                border: `1px solid ${WARNA.bahayaGaris}`,
-                borderRadius: "9px",
-                backgroundColor: WARNA.bahayaSoft,
-                color: WARNA.bahaya,
-                fontSize: 11,
-                fontWeight: 600,
+          <Field htmlFor="pengguna-divisi" label="Divisi">
+            <TextField
+              id="pengguna-divisi"
+              size="small"
+              value={form.divisi}
+              onChange={ubahField("divisi")}
+              placeholder="Nama divisi"
+              autoComplete="off"
+              fullWidth
+              required
+              slotProps={{
+                htmlInput: {
+                  list: "pengguna-daftar-divisi",
+                },
+              }}
+            />
+
+            <datalist id="pengguna-daftar-divisi">
+              {opsiDivisi.map((divisi) => (
+                <option key={divisi} value={divisi} />
+              ))}
+            </datalist>
+          </Field>
+
+          <Field htmlFor="pengguna-username" label="Username">
+            <TextField
+              id="pengguna-username"
+              size="small"
+              value={form.username}
+              onChange={ubahField("username")}
+              placeholder="Username"
+              autoComplete="off"
+              fullWidth
+              required
+            />
+          </Field>
+
+          <Field htmlFor="pengguna-peran" label="Peran">
+            <TextField
+              id="pengguna-peran"
+              select
+              size="small"
+              value={form.peran}
+              onChange={ubahField("peran")}
+              fullWidth
+              disabled={adminSedangDiedit}
+              slotProps={{
+                select: {
+                  "aria-label": "Peran pengguna",
+                },
               }}
             >
-              {pesanError}
-            </Box>
-          )}
+              {opsiPeran.map((peran) => (
+                <MenuItem key={peran} value={peran}>
+                  {peran}
+                </MenuItem>
+              ))}
+            </TextField>
 
+            {adminSedangDiedit && (
+              <FormHelperText sx={{ margin: 0 }}>
+                Peran Admin tidak dapat diubah.
+              </FormHelperText>
+            )}
+          </Field>
+
+          <Field htmlFor="pengguna-sandi" label="Kata sandi">
+            <TextField
+              id="pengguna-sandi"
+              size="small"
+              type="password"
+              value={form.sandi}
+              onChange={ubahField("sandi")}
+              placeholder={
+                idEdit === null
+                  ? "Isi kata sandi"
+                  : "Kosongkan jika tidak diubah"
+              }
+              autoComplete="new-password"
+              fullWidth
+              required={idEdit === null}
+            />
+
+            <FormHelperText sx={{ margin: 0 }}>
+              {idEdit === null
+                ? "Wajib diisi untuk pengguna baru."
+                : "Biarkan kosong jika tidak ingin mengubah kata sandi."}
+            </FormHelperText>
+          </Field>
+        </Box>
+
+        {pesanError && (
           <Box
+            role="alert"
             sx={{
-              paddingTop: "18px",
-              borderTop: `1px solid ${WARNA.garisFooter}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-end",
-              gap: "10px",
-              flexWrap: "wrap",
-              "@media (max-width:700px)": { justifyContent: "stretch" },
+              margin: 0,
+              padding: "10px 13px",
+              border: `1px solid ${PALET.dangerBorder}`,
+              borderRadius: "9px",
+              backgroundColor: PALET.dangerSoft,
+              color: PALET.danger,
+              fontSize: 11,
+              fontWeight: 600,
             }}
           >
-            <Button
-              variant="outlined"
-              disableElevation
-              onClick={onKembali}
-              sx={gayaTombolBatal}
-            >
-              Batal
-            </Button>
-            <Button
-              variant="contained"
-              disableElevation
-              type="submit"
-              sx={gayaTombolUtama}
-            >
-              Simpan pengguna
-            </Button>
+            {pesanError}
           </Box>
+        )}
+
+        <Box
+          sx={{
+            paddingTop: "12px",
+            borderTop: `1px solid ${PALET.border}`,
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "8px",
+            "@media (max-width:360px)": {
+              gridTemplateColumns: "1fr",
+            },
+          }}
+        >
+          <Button
+            variant="outlined"
+            disableElevation
+            onClick={onKembali}
+            sx={gayaTombolBatal}
+            disabled={sedangMenyimpan}
+          >
+            Batal
+          </Button>
+
+          <Button
+            variant="contained"
+            disableElevation
+            type="submit"
+            sx={gayaTombolUtama}
+            disabled={sedangMenyimpan}
+          >
+            {sedangMenyimpan ? "Menyimpan..." : "Simpan"}
+          </Button>
         </Box>
       </Box>
-    </>
+    </Box>
   );
 }
 
-function DialogHapusPengguna({ konfirmasiHapus, onBatal, onKonfirmasi }) {
+/* ========================================
+   DIALOG HAPUS PENGGUNA
+======================================== */
+
+function DialogHapusPengguna({
+  konfirmasiHapus,
+  onBatal,
+  onKonfirmasi,
+  pesanError,
+  sedangMenghapus,
+}) {
+  const { palette } = useTheme();
+  const warna = warnaUntukMode(palette.mode);
+
   return (
     <Dialog
       open={Boolean(konfirmasiHapus)}
-      onClose={onBatal}
+      onClose={sedangMenghapus ? undefined : onBatal}
       maxWidth="xs"
       fullWidth
+      aria-labelledby="judul-konfirmasi-hapus"
       slotProps={{
         paper: {
           sx: {
             width: "100%",
             maxWidth: 380,
-            padding: "24px",
-            border: `1px solid ${WARNA.garis}`,
-            borderRadius: "16px",
-            backgroundColor: "#ffffff",
-            boxShadow: "0 22px 60px rgba(30, 20, 48, 0.22)",
+            padding: "22px",
+            border: `1px solid ${warna.border}`,
+            borderRadius: "10px",
+            backgroundColor: warna.paper,
+            boxShadow: "0 16px 40px rgba(9, 24, 39, 0.18)",
             textAlign: "center",
           },
         },
@@ -931,17 +1141,19 @@ function DialogHapusPengguna({ konfirmasiHapus, onBatal, onKonfirmasi }) {
           margin: "0 auto 14px",
           display: "grid",
           placeItems: "center",
-          borderRadius: "14px",
-          backgroundColor: WARNA.bahayaSoft,
-          color: WARNA.bahaya,
+          borderRadius: "10px",
+          backgroundColor: warna.dangerSoft,
+          color: warna.danger,
         }}
       >
         <IkonHapus />
       </Box>
+
       <DialogTitle
+        id="judul-konfirmasi-hapus"
         sx={{
           padding: 0,
-          color: "#302040",
+          color: warna.navy,
           fontSize: 16,
           fontWeight: 700,
           lineHeight: 1.4,
@@ -949,36 +1161,94 @@ function DialogHapusPengguna({ konfirmasiHapus, onBatal, onKonfirmasi }) {
       >
         Hapus pengguna?
       </DialogTitle>
+
       <DialogContent sx={{ padding: 0 }}>
         <Typography
           component="p"
-          sx={{ margin: "10px 0 20px", color: WARNA.teksRedup, fontSize: 12, lineHeight: 1.6 }}
+          sx={{
+            margin: "10px 0 14px",
+            color: warna.textMuted,
+            fontSize: 12,
+            lineHeight: 1.6,
+          }}
         >
           Data pengguna <strong>{konfirmasiHapus?.nama}</strong> (@
-          {konfirmasiHapus?.username}) akan dihapus dari daftar ini.
+          {konfirmasiHapus?.username}) akan dihapus secara permanen.
         </Typography>
+
+        {pesanError && (
+          <Typography
+            role="alert"
+            sx={{
+              mb: 2,
+              color: warna.danger,
+              fontSize: 11,
+            }}
+          >
+            {pesanError}
+          </Typography>
+        )}
       </DialogContent>
-      <DialogActions sx={{ padding: 0, justifyContent: "center", gap: "10px" }}>
+
+      <DialogActions
+        sx={{
+          padding: 0,
+          justifyContent: "center",
+          gap: "10px",
+        }}
+      >
         <Button
           variant="outlined"
           disableElevation
           onClick={onBatal}
-          sx={gayaTombolBatal}
+          sx={{
+            ...gayaTombolBatal,
+            borderColor: warna.border,
+            backgroundColor: warna.paper,
+            color: warna.navy,
+            "&:hover": {
+              backgroundColor: warna.hover,
+              borderColor: warna.navy,
+            },
+            "&:focus-visible": {
+              outline: `2px solid ${warna.navy}`,
+              outlineOffset: 2,
+            },
+          }}
+          disabled={sedangMenghapus}
         >
           Batal
         </Button>
+
         <Button
           variant="contained"
           disableElevation
           onClick={onKonfirmasi}
-          sx={gayaTombolBahaya}
+          sx={{
+            ...gayaTombolBahaya,
+            backgroundColor: warna.danger,
+            color: palette.mode === "dark" ? "#091827" : "#FFFFFF",
+            "&:hover": {
+              backgroundColor:
+                palette.mode === "dark" ? "#FF8D82" : "#8F1D14",
+            },
+            "&:focus-visible": {
+              outline: `2px solid ${warna.danger}`,
+              outlineOffset: 2,
+            },
+          }}
+          disabled={sedangMenghapus}
         >
-          Hapus pengguna
+          {sedangMenghapus ? "Menghapus..." : "Hapus pengguna"}
         </Button>
       </DialogActions>
     </Dialog>
   );
 }
+
+/* ========================================
+   NOTIFIKASI
+======================================== */
 
 function NotifikasiPengguna({ notifikasi, onClose }) {
   return (
@@ -989,7 +1259,11 @@ function NotifikasiPengguna({ notifikasi, onClose }) {
       message={
         <Box
           component="span"
-          sx={{ display: "flex", alignItems: "center", gap: "9px" }}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: "9px",
+          }}
         >
           <Box
             component="span"
@@ -998,213 +1272,422 @@ function NotifikasiPengguna({ notifikasi, onClose }) {
               height: 8,
               flexShrink: 0,
               borderRadius: "50%",
-              backgroundColor: WARNA.ungu,
-              boxShadow: "0 0 0 3px rgba(109, 40, 217, 0.12)",
+              backgroundColor: "#B98A2E",
             }}
           />
           {notifikasi}
         </Box>
       }
-      anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      anchorOrigin={{
+        vertical: "bottom",
+        horizontal: "right",
+      }}
       sx={{
-        "@media (max-width:700px)": { right: 12, left: 12 },
+        "@media (max-width:700px)": {
+          right: 12,
+          left: 12,
+        },
       }}
     />
   );
 }
 
 /* ========================================
-   HALAMAN
-   ======================================== */
+   HALAMAN PENGGUNA
+======================================== */
 
 export default function PenggunaPage() {
-  const [mounted, setMounted] = useState(false);
-  const [daftarPengguna, setDaftarPengguna] = useState(DATA_AWAL);
-  const [tampilan, setTampilan] = useState("tabel");
+  const mounted = true;
+
+  const [daftarPengguna, setDaftarPengguna] = useState([]);
+  const [sedangMemuat, setSedangMemuat] = useState(true);
+  const [errorMemuat, setErrorMemuat] = useState("");
+  const [muatUlangKunci, setMuatUlangKunci] = useState(0);
+
+  const [formTerbuka, setFormTerbuka] = useState(false);
+  const [sedangMenyimpan, setSedangMenyimpan] = useState(false);
+  const [sedangMenghapus, setSedangMenghapus] = useState(false);
+
   const [form, setForm] = useState(FORM_AWAL);
   const [idEdit, setIdEdit] = useState(null);
+
   const [cari, setCari] = useState("");
-  const [peranFilter, setPeranFilter] = useState("Semua peran");
+  const [peranFilter, setPeranFilter] = useState("Semua");
+
   const [pesanError, setPesanError] = useState("");
+  const [pesanErrorHapus, setPesanErrorHapus] = useState("");
+
   const [konfirmasiHapus, setKonfirmasiHapus] = useState(null);
   const [notifikasi, setNotifikasi] = useState("");
 
+  /* MEMUAT DATA PENGGUNA */
+
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    const controller = new AbortController();
+
+    ambilPengguna({ signal: controller.signal })
+      .then((users) => {
+        if (!controller.signal.aborted) {
+          setDaftarPengguna(users);
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setErrorMemuat(
+            error instanceof Error
+              ? error.message
+              : "Daftar pengguna tidak dapat dimuat.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setSedangMemuat(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [muatUlangKunci]);
+
+  /* NOTIFIKASI */
 
   useEffect(() => {
     if (!notifikasi) return undefined;
-    const timer = setTimeout(() => setNotifikasi(""), 2600);
+
+    const timer = setTimeout(() => {
+      setNotifikasi("");
+    }, 2600);
+
     return () => clearTimeout(timer);
   }, [notifikasi]);
 
+  /* FILTER PENGGUNA */
+
   const daftarTersaring = useMemo(() => {
     const kunci = cari.trim().toLowerCase();
+
     return daftarPengguna.filter((item) => {
       const cocokCari =
         kunci === "" ||
         item.nama.toLowerCase().includes(kunci) ||
         item.username.toLowerCase().includes(kunci);
-      const cocokPeran = peranFilter === "Semua peran" || item.peran === peranFilter;
+
+      const cocokPeran =
+        peranFilter === "Semua" || item.peran === peranFilter;
+
       return cocokCari && cocokPeran;
     });
   }, [daftarPengguna, cari, peranFilter]);
+
+  /* OPSI DIVISI */
+
+  const opsiDivisi = useMemo(
+    () =>
+      [
+        ...new Set(
+          daftarPengguna
+            .map((item) => item.divisi)
+            .filter(Boolean),
+        ),
+      ].sort((a, b) => a.localeCompare(b, "id")),
+    [daftarPengguna],
+  );
+
+  /* TAMBAH PENGGUNA */
 
   const bukaTambah = () => {
     setIdEdit(null);
     setForm(FORM_AWAL);
     setPesanError("");
-    setTampilan("form");
+    setFormTerbuka(true);
   };
+
+  /* UBAH PENGGUNA */
 
   const bukaUbah = (item) => {
     setIdEdit(item.id);
+
     setForm({
       nama: item.nama,
-      divisi: item.divisi,
+      divisi: item.divisi || "",
       username: item.username,
       sandi: "",
       peran: item.peran,
     });
+
     setPesanError("");
-    setTampilan("form");
+    setFormTerbuka(true);
   };
 
+  /* KEMBALI KE TABEL */
+
   const kembaliKeTabel = () => {
-    setTampilan("tabel");
+    setFormTerbuka(false);
     setIdEdit(null);
     setForm(FORM_AWAL);
     setPesanError("");
   };
 
+  /* UBAH FIELD FORM */
+
   const ubahField = (field) => (event) => {
     const nilai = event.target.value;
-    setForm((prev) => ({ ...prev, [field]: nilai }));
-    if (pesanError) setPesanError("");
+
+    setForm((prev) => ({
+      ...prev,
+      [field]: nilai,
+    }));
+
+    if (pesanError) {
+      setPesanError("");
+    }
   };
 
-  const handleSimpan = (event) => {
+  /* SIMPAN PENGGUNA */
+
+  const handleSimpan = async (event) => {
     event.preventDefault();
+
+    if (sedangMenyimpan) return;
 
     const nama = form.nama.trim();
     const username = form.username.trim();
     const divisi = form.divisi.trim();
-    const sandi = form.sandi.trim();
 
     if (!nama) {
       setPesanError("Nama lengkap wajib diisi.");
       return;
     }
+
     if (!divisi) {
       setPesanError("Divisi wajib diisi.");
       return;
     }
+
     if (!username) {
       setPesanError("Username wajib diisi.");
       return;
     }
-    if (!sandi && idEdit === null) {
+
+    if (!form.sandi.trim() && idEdit === null) {
       setPesanError("Kata sandi wajib diisi.");
       return;
     }
+
     const usernameTerpakai = daftarPengguna.some(
-      (item) => item.username.toLowerCase() === username.toLowerCase() && item.id !== idEdit
+      (item) =>
+        item.username.toLowerCase() === username.toLowerCase() &&
+        item.id !== idEdit,
     );
+
     if (usernameTerpakai) {
       setPesanError("Username sudah dipakai pengguna lain.");
       return;
     }
 
-    if (idEdit === null) {
-      setDaftarPengguna((prev) => [
-        ...prev,
+    setSedangMenyimpan(true);
+    setPesanError("");
+
+    try {
+      const penggunaTersimpan = await simpanPengguna(
         {
-          id: prev.length ? Math.max(...prev.map((item) => item.id)) + 1 : 1,
+          ...form,
           nama,
           username,
-          divisi: form.divisi.trim() || "Umum",
-          peran: form.peran,
+          divisi,
         },
-      ]);
-      setNotifikasi(`Pengguna "${nama}" berhasil ditambahkan.`);
-    } else {
-      setDaftarPengguna((prev) =>
-        prev.map((item) =>
-          item.id === idEdit
-            ? {
-                ...item,
-                nama,
-                username,
-                divisi: form.divisi.trim() || item.divisi,
-                peran: form.peran,
-              }
-            : item
-        )
+        idEdit,
       );
-      setNotifikasi(`Data pengguna "${nama}" berhasil diperbarui.`);
+
+      setDaftarPengguna((prev) => {
+        const berikutnya =
+          idEdit === null
+            ? [...prev, penggunaTersimpan]
+            : prev.map((item) =>
+                item.id === idEdit
+                  ? penggunaTersimpan
+                  : item,
+              );
+
+        return berikutnya.sort((a, b) => {
+          const selisihPeran =
+            PERAN_LIST.indexOf(a.peran) -
+            PERAN_LIST.indexOf(b.peran);
+
+          return (
+            selisihPeran ||
+            a.nama.localeCompare(b.nama, "id")
+          );
+        });
+      });
+
+      setNotifikasi(
+        idEdit === null
+          ? `Pengguna "${nama}" berhasil ditambahkan.`
+          : `Data pengguna "${nama}" berhasil diperbarui.`,
+      );
+
+      kembaliKeTabel();
+    } catch (error) {
+      setPesanError(
+        error instanceof Error
+          ? error.message
+          : "Data pengguna tidak dapat disimpan.",
+      );
+    } finally {
+      setSedangMenyimpan(false);
     }
-
-    kembaliKeTabel();
   };
 
-  const eksekusiHapus = () => {
-    if (!konfirmasiHapus) return;
-    setDaftarPengguna((prev) => prev.filter((item) => item.id !== konfirmasiHapus.id));
-    setNotifikasi(`Pengguna "${konfirmasiHapus.nama}" berhasil dihapus.`);
-    setKonfirmasiHapus(null);
+  /* HAPUS PENGGUNA */
+
+  const eksekusiHapus = async () => {
+    if (!konfirmasiHapus || sedangMenghapus) return;
+
+    setSedangMenghapus(true);
+    setPesanErrorHapus("");
+
+    try {
+      await hapusPengguna(konfirmasiHapus.id);
+
+      setDaftarPengguna((prev) =>
+        prev.filter(
+          (item) => item.id !== konfirmasiHapus.id,
+        ),
+      );
+
+      setNotifikasi(
+        `Pengguna "${konfirmasiHapus.nama}" berhasil dihapus.`,
+      );
+
+      setKonfirmasiHapus(null);
+    } catch (error) {
+      setPesanErrorHapus(
+        error instanceof Error
+          ? error.message
+          : "Pengguna tidak dapat dihapus.",
+      );
+    } finally {
+      setSedangMenghapus(false);
+    }
   };
+
+  /* OPSI PERAN */
 
   const opsiPeran = useMemo(() => {
     if (idEdit !== null && form.peran === "Admin") {
-      return PERAN_LIST;
+      return ["Admin"];
     }
-    return PERAN_LIST.filter((peran) => peran !== "Admin");
+
+    return PERAN_LIST.filter(
+      (peran) => peran !== "Admin",
+    );
   }, [idEdit, form.peran]);
 
-  const adminSedangDiedit = idEdit !== null && form.peran === "Admin";
+  const adminSedangDiedit =
+    idEdit !== null && form.peran === "Admin";
+
+  /* MUAT ULANG */
+
+  const muatUlang = () => {
+    setSedangMemuat(true);
+    setErrorMemuat("");
+    setMuatUlangKunci((value) => value + 1);
+  };
+
+  /* PANEL FORM */
+
+  const formPanel = formTerbuka ? (
+    <FormPengguna
+      mounted={mounted}
+      form={form}
+      ubahField={ubahField}
+      onSubmit={handleSimpan}
+      onKembali={kembaliKeTabel}
+      opsiPeran={opsiPeran}
+      opsiDivisi={opsiDivisi}
+      adminSedangDiedit={adminSedangDiedit}
+      pesanError={pesanError}
+      idEdit={idEdit}
+      sedangMenyimpan={sedangMenyimpan}
+    />
+  ) : null;
+
+  /* TAMPILAN UTAMA */
 
   return (
-    <ThemeProvider theme={sipemaTheme}>
-      <Box sx={{ width: "100%" }}>
-        {tampilan === "tabel" ? (
-          <TabelPengguna
-            mounted={mounted}
-            cari={cari}
-            setCari={setCari}
-            peranFilter={peranFilter}
-            setPeranFilter={setPeranFilter}
-            daftarTersaring={daftarTersaring}
-            daftarPengguna={daftarPengguna}
-            onTambah={bukaTambah}
-            onUbah={bukaUbah}
-            onHapus={setKonfirmasiHapus}
-          />
-        ) : (
-          <FormPengguna
-            mounted={mounted}
-            form={form}
-            ubahField={ubahField}
-            onSubmit={handleSimpan}
-            onKembali={kembaliKeTabel}
-            opsiPeran={opsiPeran}
-            adminSedangDiedit={adminSedangDiedit}
-            pesanError={pesanError}
-            idEdit={idEdit}
-          />
-        )}
+    <Box
+      sx={(theme) => {
+        const colors = warnaUntukMode(theme.palette.mode);
 
-        <DialogHapusPengguna
-          konfirmasiHapus={konfirmasiHapus}
-          onBatal={() => setKonfirmasiHapus(null)}
-          onKonfirmasi={eksekusiHapus}
-        />
+        return {
+          width: "100%",
 
-        <NotifikasiPengguna
-          notifikasi={notifikasi}
-          onClose={() => setNotifikasi("")}
-        />
-      </Box>
-    </ThemeProvider>
+          "--users-navy": colors.navy,
+          "--users-on-navy": colors.onNavy,
+          "--users-gold": colors.gold,
+          "--users-gold-dark": colors.goldDark,
+          "--users-gold-text": colors.goldText,
+          "--users-gold-soft": colors.goldSoft,
+          "--users-gold-border": colors.goldBorder,
+          "--users-paper": colors.paper,
+          "--users-surface-alt": colors.surfaceAlt,
+          "--users-hover": colors.hover,
+          "--users-border": colors.border,
+          "--users-border-soft": colors.borderSoft,
+          "--users-text": colors.text,
+          "--users-text-muted": colors.textMuted,
+          "--users-text-subtle": colors.textSubtle,
+          "--users-danger": colors.danger,
+          "--users-danger-soft": colors.dangerSoft,
+          "--users-danger-border": colors.dangerBorder,
+
+          "& button:not(:disabled), & [role='tab']:not([aria-disabled='true'])": {
+            cursor: "pointer",
+          },
+
+          "& button:disabled, & [role='tab'][aria-disabled='true']": {
+            cursor: "not-allowed",
+          },
+        };
+      }}
+    >
+      <TabelPengguna
+        mounted={mounted}
+        cari={cari}
+        setCari={setCari}
+        peranFilter={peranFilter}
+        setPeranFilter={setPeranFilter}
+        daftarTersaring={daftarTersaring}
+        daftarPengguna={daftarPengguna}
+        onTambah={bukaTambah}
+        onUbah={bukaUbah}
+        onHapus={(item) => {
+          setPesanErrorHapus("");
+          setKonfirmasiHapus(item);
+        }}
+        formPanel={formPanel}
+        actionsDisabled={formTerbuka || sedangMenyimpan}
+        sedangMemuat={sedangMemuat}
+        errorMemuat={errorMemuat}
+        onMuatUlang={muatUlang}
+      />
+
+      <DialogHapusPengguna
+        konfirmasiHapus={konfirmasiHapus}
+        onBatal={() => {
+          setKonfirmasiHapus(null);
+          setPesanErrorHapus("");
+        }}
+        onKonfirmasi={eksekusiHapus}
+        pesanError={pesanErrorHapus}
+        sedangMenghapus={sedangMenghapus}
+      />
+
+      <NotifikasiPengguna
+        notifikasi={notifikasi}
+        onClose={() => setNotifikasi("")}
+      />
+    </Box>
   );
 }
