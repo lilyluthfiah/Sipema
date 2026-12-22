@@ -14,6 +14,10 @@ function tindakLanjutDariApi(followUp) {
     id: Number(followUp.id),
     kode: `TL-${String(followUp.id).padStart(3, "0")}`,
     meetingId: followUp.meetingId === null ? null : Number(followUp.meetingId),
+    kodeMeeting: followUp.meetingId === null
+      ? ""
+      : `M-${String(followUp.meetingId).padStart(3, "0")}`,
+    judulMeeting: followUp.meetingTitle || "",
     meeting: followUp.meetingTitle
       ? `M-${String(followUp.meetingId).padStart(3, "0")} ${followUp.meetingTitle}`
       : "Meeting tidak tersedia",
@@ -21,6 +25,8 @@ function tindakLanjutDariApi(followUp) {
     assigneeId: followUp.assigneeId === null ? null : Number(followUp.assigneeId),
     pic: followUp.assigneeName || "Belum ditentukan",
     tenggat: String(followUp.dueDate).slice(0, 10),
+    dibuatOleh: followUp.createdByName || "",
+    dibuatTanggal: String(followUp.createdAt || "").slice(0, 10),
     status: STATUS_TAMPIL[followUp.status] || followUp.status,
     statusApi: followUp.status,
     keputusan: followUp.decisions,

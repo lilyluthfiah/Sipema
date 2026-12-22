@@ -1,21 +1,18 @@
-import { useMemo, useState } from "react";
-import { ThemeProvider } from "@mui/material/styles";
-import DownloadIcon from "@mui/icons-material/Download";
-import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
+import { useEffect, useMemo, useState } from "react";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import CheckIcon from "@mui/icons-material/Check";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SearchIcon from "@mui/icons-material/Search";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
-import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
-import FormControl from "@mui/material/FormControl";
-import Grid from "@mui/material/Grid";
+import CircularProgress from "@mui/material/CircularProgress";
+import Divider from "@mui/material/Divider";
 import InputAdornment from "@mui/material/InputAdornment";
-import InputLabel from "@mui/material/InputLabel";
 import LinearProgress from "@mui/material/LinearProgress";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
+import Link from "@mui/material/Link";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -23,322 +20,1184 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import Link from "@mui/material/Link";
-import { sipemaTheme, WARNA } from "../../theme/sipemaTheme";
-import { animasiMasuk } from "../../theme/animasi";
+import { alpha, useTheme } from "@mui/material/styles";
+import { Link as RouterLink } from "react-router-dom";
+import { ambilTindakLanjut } from "../../api/followUpApi";
+import { ambilPengguna } from "../../api/usersApi";
+import { detailMeetingPath } from "../../router/rute";
 
-const daftarTindakLanjut = [
-  { id: 1, judul: "Susun revisi anggaran divisi IT", kodeTL: "TL-031", kodeMeeting: "M-013", judulMeeting: "Koordinasi Anggaran 2027", pic: "Budi Santoso", picInisial: "BS", tenggat: "14 Okt 2026", status: "Proses", deskripsi: "Susun revisi alokasi sisa anggaran 2026 divisi IT dengan rincian per kegiatan.", dibuatOleh: "Dewi Anggraini", dibuatTanggal: "6 Okt 2026", lampiran: { nama: "Draf-revisi-anggaran-IT.xlsx", info: "Diunggah 5 Okt 2026" } },
-  { id: 2, judul: "Kirim rekap vendor ke Keuangan", kodeTL: "TL-030", kodeMeeting: "M-013", judulMeeting: "Koordinasi Anggaran 2027", pic: "Agus Pratama", picInisial: "AP", tenggat: "9 Okt 2026", status: "Belum dimulai", deskripsi: "Kirim rekap vendor terkait anggaran 2027 ke divisi Keuangan.", dibuatOleh: "Dewi Anggraini", dibuatTanggal: "6 Okt 2026", lampiran: { nama: "Rekap-vendor-2027.xlsx", info: "Diunggah 6 Okt 2026" } },
-  { id: 3, judul: "Verifikasi data absensi Q3", kodeTL: "TL-029", kodeMeeting: "M-012", judulMeeting: "Review Sistem Absensi", pic: "Siti Rahmawati", picInisial: "SR", tenggat: "12 Okt 2026", status: "Selesai", deskripsi: "Verifikasi rekap absensi periode Q3 untuk pelaporan.", dibuatOleh: "Dewi Anggraini", dibuatTanggal: "28 Sep 2026", lampiran: { nama: "Verifikasi-absensi-Q3.pdf", info: "Diunggah 29 Sep 2026" } },
-  { id: 4, judul: "Finalisasi draft SOP", kodeTL: "TL-028", kodeMeeting: "M-011", judulMeeting: "Sosialisasi SOP Baru", pic: "Hendra Wijaya", picInisial: "HW", tenggat: "15 Okt 2026", status: "Proses", deskripsi: "Finalisasi draft SOP berdasarkan masukan hasil sosialisasi.", dibuatOleh: "Dewi Anggraini", dibuatTanggal: "25 Sep 2026", lampiran: { nama: "Draft-SOP-Final.docx", info: "Diunggah 26 Sep 2026" } },
+const KOLOM_STATUS = [
+  { value: "belum_dimulai", label: "Belum dimulai" },
+  { value: "proses", label: "Proses" },
+  { value: "selesai", label: "Selesai" },
 ];
 
-const opsiPIC = ["Semua PIC"];
-const opsiMeeting = ["Semua meeting"];
+const PEMFORMAT_TANGGAL = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
-function statusStyle(status) {
-  if (status === "Selesai") {
+function formatTanggal(value) {
+  if (!value) return "Tidak tersedia";
+  const tanggal = new Date(`${value}T00:00:00`);
+  return Number.isNaN(tanggal.getTime())
+    ? value
+    : PEMFORMAT_TANGGAL.format(tanggal);
+}
+
+function tanggalHariIni() {
+  const sekarang = new Date();
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
+  const hari = String(sekarang.getDate()).padStart(2, "0");
+  return `${sekarang.getFullYear()}-${bulan}-${hari}`;
+}
+
+function terlambat(item, hariIni) {
+  return item.statusApi !== "selesai" && item.tenggat < hariIni;
+}
+
+function inisial(nama) {
+  return nama
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((bagian) => bagian[0].toLocaleUpperCase("id-ID"))
+    .join("");
+}
+
+function warnaStatus(theme, status) {
+  const gelap = theme.palette.mode === "dark";
+  if (status === "selesai") {
     return {
-      backgroundColor: "rgba(46, 125, 50, 0.1)",
-      color: "#2e7d32",
-      border: "1px solid rgba(46, 125, 50, 0.4)",
+      color: gelap ? "#A9E4BD" : "#256440",
+      backgroundColor: alpha(theme.palette.success.main, gelap ? 0.2 : 0.12),
     };
   }
-  if (status === "Proses") {
+  if (status === "proses") {
     return {
-      backgroundColor: "rgba(255, 152, 0, 0.14)",
-      color: "#ed6c02",
-      border: "1px solid rgba(255, 152, 0, 0.5)",
+      color: gelap ? "#F5D98D" : "#795A14",
+      backgroundColor: alpha(theme.palette.warning.main, gelap ? 0.2 : 0.18),
     };
   }
   return {
-    backgroundColor: "rgba(158, 158, 158, 0.16)",
-    color: "#616161",
-    border: "1px solid rgba(158, 158, 158, 0.55)",
+    color: theme.palette.text.secondary,
+    backgroundColor: alpha(theme.palette.text.secondary, gelap ? 0.18 : 0.12),
   };
 }
 
-function DetailTindakLanjut({ data, onKembali }) {
-  const avatarStyle = {
-    width: 32,
-    height: 32,
-    bgcolor: "rgba(109, 40, 217, 0.14)",
-    color: WARNA.ungu,
-    fontSize: 11,
-    fontWeight: 700,
-  };
+function StatusChip({ item, theme }) {
+  return (
+    <Chip
+      size="small"
+      label={item.status}
+      sx={{
+        ...warnaStatus(theme, item.statusApi),
+        height: 26,
+        px: 0.5,
+        fontWeight: 650,
+        whiteSpace: "nowrap",
+      }}
+    />
+  );
+}
+
+function KartuTindakLanjut({ item, theme, hariIni, onDetail }) {
+  const lewatTenggat = terlambat(item, hariIni);
+  const namaPIC = item.pic || "PIC tidak tersedia";
 
   return (
-    <Box sx={{ ...animasiMasuk("0ms") }}>
-      <Breadcrumbs sx={{ mb: 1.5 }}>
-        <Link underline="hover" color="text.secondary" sx={{ cursor: "pointer" }} onClick={onKembali}>
-          Tindak lanjut
-        </Link>
-        <Typography color="text.primary">Detail</Typography>
-      </Breadcrumbs>
+    <Card
+      component="article"
+      elevation={0}
+      sx={{
+        p: 1.5,
+        border: `1px solid ${theme.palette.divider}`,
+        borderRadius: 1.5,
+        backgroundColor: theme.palette.background.paper,
+      }}
+    >
+      <Typography
+        sx={{
+          color: theme.palette.text.primary,
+          fontSize: 13,
+          fontWeight: 700,
+          lineHeight: 1.45,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {item.judul}
+      </Typography>
+      <Typography
+        sx={{
+          mt: 0.25,
+          color: theme.palette.text.secondary,
+          fontSize: 11,
+          lineHeight: 1.45,
+        }}
+      >
+        Dari: {item.judulMeeting || "Meeting tidak tersedia"}
+      </Typography>
 
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2, mb: 3 }}>
-        <Typography variant="h5" sx={{ fontWeight: "bold", color: WARNA.teksGelap, lineHeight: 1.3 }}>
-          {data.judul}
+      <Box
+        sx={{
+          mt: 1.25,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          columnGap: 1,
+          rowGap: 0.75,
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
+          <Avatar
+            aria-hidden="true"
+            sx={{
+              width: 24,
+              height: 24,
+              flexShrink: 0,
+              bgcolor: alpha(theme.palette.primary.main, 0.14),
+              color: theme.palette.mode === "dark" ? "#F5D98D" : "#795A14",
+              fontSize: 9,
+              fontWeight: 700,
+            }}
+          >
+            {inisial(namaPIC)}
+          </Avatar>
+          <Typography
+            sx={{
+              color: theme.palette.text.primary,
+              fontSize: 11,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {namaPIC}
+          </Typography>
+        </Box>
+        <Typography
+          sx={{
+            color: lewatTenggat
+              ? theme.palette.error.main
+              : theme.palette.text.secondary,
+            fontSize: 10,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {formatTanggal(item.tenggat)}
+          {lewatTenggat ? " · Terlambat" : ""}
         </Typography>
       </Box>
 
-      <Grid container spacing={3}>
-        <Grid item xs={12} md={7}>
-          <Card
-            elevation={0}
+      <Divider sx={{ my: 1, borderColor: theme.palette.divider }} />
+      <Button
+        onClick={onDetail}
+        sx={{
+          minHeight: 44,
+          px: 0,
+          color: theme.palette.primary.main,
+          fontSize: 11,
+          fontWeight: 600,
+          justifyContent: "flex-start",
+          "&:hover": { backgroundColor: "transparent", textDecoration: "underline" },
+        }}
+      >
+        Lihat detail
+      </Button>
+    </Card>
+  );
+}
+
+function DetailTindakLanjut({ item, onKembali, theme }) {
+  const tanggalLewat = terlambat(item, tanggalHariIni());
+  const [picProfile, setPicProfile] = useState(null);
+  const profile = picProfile?.assigneeId === item.assigneeId ? picProfile : null;
+  const urutanStatus = KOLOM_STATUS.findIndex(
+    (status) => status.value === item.statusApi,
+  );
+  const statusAktif = Math.max(0, urutanStatus);
+  const tanggalParts = formatTanggal(item.tenggat).split(" ");
+  const hari = item.tenggat ? String(Number(item.tenggat.slice(8, 10))) : "--";
+  const bulan = item.tenggat ? tanggalParts[1]?.toLocaleUpperCase("id-ID") : "";
+
+  useEffect(() => {
+    if (item.assigneeId === null) return undefined;
+
+    const controller = new AbortController();
+    ambilPengguna({ signal: controller.signal })
+      .then((users) => {
+        if (controller.signal.aborted) return;
+        const pengguna = users.find(
+          (user) => Number(user.id) === item.assigneeId,
+        );
+        setPicProfile({
+          assigneeId: item.assigneeId,
+          divisi: pengguna?.divisi?.trim() || "",
+          error: pengguna ? "" : "Data PIC tidak ditemukan.",
+        });
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) {
+          setPicProfile({
+            assigneeId: item.assigneeId,
+            error: requestError instanceof Error
+              ? requestError.message
+              : "Divisi PIC tidak dapat dimuat.",
+          });
+        }
+      });
+
+    return () => controller.abort();
+  }, [item.assigneeId]);
+
+  return (
+    <Box sx={{ width: "100%", maxWidth: 1400, minWidth: 0, mx: "auto" }}>
+      <Button
+        onClick={onKembali}
+        startIcon={<ArrowBackIcon />}
+        sx={{
+          minHeight: 44,
+          mb: 1.5,
+          px: 0,
+          color: theme.palette.text.primary,
+          "&:hover": {
+            backgroundColor: "transparent",
+            color: theme.palette.text.secondary,
+          },
+        }}
+      >
+        Kembali ke tindak lanjut
+      </Button>
+
+      <Card
+        component="header"
+        aria-label="Status tindak lanjut"
+        elevation={0}
+        sx={{
+          mb: 2,
+          p: { xs: 2, sm: 2.5 },
+          borderRadius: 2,
+          backgroundColor: "#0C1928",
+          color: "#F7FAFC",
+        }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            minWidth: 0,
+          }}
+        >
+          <Box
+            aria-hidden="true"
             sx={{
-              borderRadius: 3,
-              border: `1px solid ${WARNA.garis}`,
-              backgroundColor: "#ffffff",
-              p: { xs: 2, md: 3 },
-              height: "100%",
+              width: 64,
+              height: 64,
+              flexShrink: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: 1.5,
+              color: "#0C1928",
+              backgroundColor: "#D9B760",
             }}
           >
-            <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 2, fontSize: 15 }}>Rincian tindak lanjut</Typography>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <Box>
-                <Typography variant="body2" sx={{ color: WARNA.teksRedupLembut, mb: 0.5 }}>Deskripsi</Typography>
-                <Typography sx={{ color: WARNA.teks, fontSize: 14, lineHeight: 1.8 }}>{data.deskripsi}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="body2" sx={{ color: WARNA.teksRedupLembut, mb: 0.75 }}>PIC</Typography>
-                <Typography sx={{ color: WARNA.teks, fontWeight: 600, fontSize: 13 }}>{data.pic}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="body2" sx={{ color: WARNA.teksRedupLembut, mb: 0.5 }}>Tenggat</Typography>
-                <Typography sx={{ color: WARNA.teks, fontWeight: 600, fontSize: 13 }}>{data.tenggat}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="body2" sx={{ color: WARNA.teksRedupLembut, mb: 0.5 }}>Dibuat oleh</Typography>
-                <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{data.dibuatOleh} · {data.dibuatTanggal}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="body2" sx={{ color: WARNA.teksRedupLembut, mb: 0.75 }}>Status</Typography>
-                <Chip label={data.status} size="small" sx={{ height: 26, fontSize: 11, fontWeight: 600, borderRadius: 2, ...statusStyle(data.status) }} />
-              </Box>
-              <Box>
-                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 0.75 }}>
-                  <Typography variant="body2" sx={{ color: WARNA.teksRedupLembut }}>Progress</Typography>
-                  <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600 }}>65%</Typography>
-                </Box>
-                <LinearProgress
-                  variant="determinate"
-                  value={65}
-                  sx={{
-                    height: 8,
-                    borderRadius: 999,
-                    backgroundColor: "rgba(109, 40, 217, 0.08)",
-                    "& .MuiLinearProgress-bar": {
-                      backgroundColor: WARNA.ungu,
-                      borderRadius: 999,
-                    },
-                  }}
-                />
-              </Box>
+            <Typography sx={{ fontSize: 21, fontWeight: 800, lineHeight: 1 }}>
+              {hari}
+            </Typography>
+            <Typography sx={{ mt: 0.25, fontSize: 9, fontWeight: 800 }}>
+              {bulan || "TGL"}
+            </Typography>
+          </Box>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 1,
+              }}
+            >
+              <Typography
+                component="h1"
+                sx={{
+                  color: "#F7FAFC",
+                  fontSize: { xs: 18, sm: 22 },
+                  fontWeight: 750,
+                  lineHeight: 1.3,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {item.judul}
+              </Typography>
+              <StatusChip item={item} theme={theme} />
             </Box>
-          </Card>
-        </Grid>
-        <Grid item xs={12} md={5}>
+            <Typography
+              sx={{
+                mt: 0.35,
+                color: "#B9C7D6",
+                fontSize: 11,
+                lineHeight: 1.5,
+                overflowWrap: "anywhere",
+              }}
+            >
+              {item.kode} · Tenggat {formatTanggal(item.tenggat)} · PIC {item.pic || "Belum ditentukan"}
+            </Typography>
+          </Box>
+        </Box>
+
+        <Divider sx={{ my: 2, borderColor: "#29465F" }} />
+
+        <Box
+          component="ol"
+          aria-label={`Tahapan status, saat ini ${item.status}`}
+          sx={{
+            m: 0,
+            p: 0,
+            display: "flex",
+            alignItems: "center",
+            listStyle: "none",
+          }}
+        >
+          {KOLOM_STATUS.map((status, index) => {
+            const selesai = index < statusAktif;
+            const aktif = index === statusAktif;
+            return (
+              <Box
+                key={status.value}
+                component="li"
+                sx={{
+                  minWidth: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  flex: index === KOLOM_STATUS.length - 1 ? "0 1 auto" : "1 1 0",
+                }}
+              >
+                <Box
+                  sx={{
+                    minWidth: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: { xs: 0.5, sm: 0.75 },
+                  }}
+                >
+                  <Box
+                    aria-hidden="true"
+                    sx={{
+                      width: 26,
+                      height: 26,
+                      flexShrink: 0,
+                      display: "grid",
+                      placeItems: "center",
+                      border: `2px solid ${selesai || aktif ? "#D9B760" : "#4B6278"}`,
+                      borderRadius: "50%",
+                      color: "#091827",
+                      backgroundColor: selesai || aktif ? "#D9B760" : "transparent",
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {selesai ? <CheckIcon sx={{ fontSize: 16 }} /> : index + 1}
+                  </Box>
+                  <Typography
+                    aria-current={aktif ? "step" : undefined}
+                    sx={{
+                      minWidth: 0,
+                      color: aktif ? "#F7FAFC" : "#B9C7D6",
+                      fontSize: { xs: 9, sm: 11 },
+                      fontWeight: aktif ? 700 : 500,
+                      lineHeight: 1.25,
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {status.label}
+                  </Typography>
+                </Box>
+                {index < KOLOM_STATUS.length - 1 && (
+                  <Box
+                    aria-hidden="true"
+                    sx={{
+                      height: 2,
+                      minWidth: { xs: 8, sm: 20 },
+                      flex: 1,
+                      mx: { xs: 0.5, sm: 1 },
+                      backgroundColor: selesai ? "#D9B760" : "#4B6278",
+                    }}
+                  />
+                )}
+              </Box>
+            );
+          })}
+        </Box>
+      </Card>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "minmax(0, 1fr)",
+            md: "minmax(0, 1.55fr) minmax(270px, 1fr)",
+          },
+          alignItems: "start",
+          gap: 1.75,
+        }}
+      >
+        <Box
+          sx={{
+            minWidth: 0,
+            display: "grid",
+            gap: 1.75,
+            gridRow: { md: "span 2" },
+          }}
+        >
           <Card
+            component="section"
+            aria-labelledby="detail-agenda-title"
             elevation={0}
             sx={{
-              borderRadius: 3,
-              border: `1px solid ${WARNA.garis}`,
-              backgroundColor: "#ffffff",
-              p: { xs: 2, md: 3 },
-              height: "100%",
+              minWidth: 0,
+              p: { xs: 2, md: 2.25 },
+              border: `1px solid ${theme.palette.divider}`,
+              borderRadius: 1.5,
+              backgroundColor: theme.palette.background.paper,
             }}
           >
-            <Typography sx={{ fontWeight: 700, color: WARNA.teks, mb: 2, fontSize: 15 }}>Hasil tindak lanjut</Typography>
-            <Card
-              elevation={0}
+            <Typography
+              id="detail-agenda-title"
+              component="h2"
+              sx={{ color: theme.palette.text.primary, fontSize: 16, fontWeight: 700 }}
+            >
+              Deskripsi tugas
+            </Typography>
+            <Typography sx={{ mt: 1, color: theme.palette.text.secondary, fontSize: 13, lineHeight: 1.7 }}>
+              Deskripsi terpisah belum tersedia pada data tindak lanjut.
+            </Typography>
+            {item.keputusan.length > 0 && (
+              <>
+                <Typography sx={{ mt: 1.5, color: theme.palette.text.primary, fontSize: 12, fontWeight: 700 }}>
+                  Agenda terkait meeting
+                </Typography>
+              <Box
+                component="ul"
+                sx={{
+                  mt: 0.75,
+                  mb: 0,
+                  pl: 2.5,
+                  color: theme.palette.text.secondary,
+                  fontSize: 13,
+                  lineHeight: 1.7,
+                }}
+              >
+                {item.keputusan.map((keputusan, index) => (
+                  <Box component="li" key={`${index}-${keputusan}`}>
+                    {keputusan}
+                  </Box>
+                ))}
+              </Box>
+              </>
+            )}
+          </Card>
+
+          <Card
+            component="section"
+            aria-labelledby="detail-riwayat-title"
+            elevation={0}
+            sx={{
+              minWidth: 0,
+              p: { xs: 2, md: 2.25 },
+              border: `1px solid ${theme.palette.divider}`,
+              borderRadius: 1.5,
+              backgroundColor: theme.palette.background.paper,
+            }}
+          >
+            <Box
               sx={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                p: 2,
-                borderRadius: 2,
-                border: `1px solid ${WARNA.garis}`,
-                backgroundColor: "#f8f6fe",
-                flexWrap: { xs: "wrap", sm: "nowrap" },
-                gap: 1.5,
+                gap: 1,
               }}
             >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
-                <InsertDriveFileIcon sx={{ color: WARNA.ungu, flexShrink: 0 }} />
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 700 }}>{data.lampiran.nama}</Typography>
-                  <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>{data.lampiran.info}</Typography>
-                </Box>
-              </Box>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<DownloadIcon />}
+              <Typography
+                id="detail-riwayat-title"
+                component="h2"
+                sx={{ color: theme.palette.text.primary, fontSize: 16, fontWeight: 700 }}
+              >
+                Riwayat dan catatan progres
+              </Typography>
+              {item.dibuatTanggal && (
+                <Typography sx={{ flexShrink: 0, color: theme.palette.text.secondary, fontSize: 12 }}>
+                  1 catatan
+                </Typography>
+              )}
+            </Box>
+            <Box
+              component="ol"
+              sx={{
+                m: 0,
+                mt: 1.5,
+                p: 0,
+                listStyle: "none",
+              }}
+            >
+              <Box
+                component="li"
                 sx={{
-                  borderRadius: 2,
-                  textTransform: "none",
-                  fontWeight: 600,
-                  borderColor: "#e7dcfa",
-                  color: WARNA.ungu,
-                  flexShrink: 0,
-                  "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
+                  position: "relative",
+                  pl: 2.75,
+                  "&::before": {
+                    position: "absolute",
+                    top: 5,
+                    left: 0,
+                    width: 10,
+                    height: 10,
+                    borderRadius: "50%",
+                    backgroundColor: theme.palette.warning.main,
+                    content: '""',
+                  },
                 }}
               >
-                Unduh
-              </Button>
-            </Card>
+                <Typography
+                  sx={{
+                    color: theme.palette.text.primary,
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  Tindak lanjut dibuat
+                </Typography>
+                <Typography
+                  sx={{
+                    color: theme.palette.text.secondary,
+                    fontSize: 11,
+                  }}
+                >
+                  {formatTanggal(item.dibuatTanggal)} · {item.dibuatOleh || "Pembuat tidak tersedia"}
+                </Typography>
+              </Box>
+            </Box>
+            <Typography
+              sx={{
+                mt: 1.5,
+                pl: 2.75,
+                color: theme.palette.text.secondary,
+                fontSize: 11,
+                lineHeight: 1.5,
+              }}
+            >
+              Riwayat perubahan status dan catatan progres belum tersedia.
+            </Typography>
           </Card>
-        </Grid>
-      </Grid>
+        </Box>
+
+        <Card
+          component="section"
+          aria-labelledby="detail-ringkasan-title"
+          elevation={0}
+          sx={{
+            minWidth: 0,
+            p: { xs: 2, md: 2.25 },
+            border: `1px solid ${theme.palette.divider}`,
+            borderRadius: 1.5,
+            backgroundColor: theme.palette.background.paper,
+          }}
+        >
+          <Typography
+            id="detail-ringkasan-title"
+            component="h2"
+            sx={{
+              mb: 1.25,
+              color: theme.palette.text.primary,
+              fontSize: 16,
+              fontWeight: 700,
+            }}
+          >
+            Ringkasan
+          </Typography>
+          <Box>
+            <Typography sx={{ color: theme.palette.text.secondary, fontSize: 11 }}>
+              Status
+            </Typography>
+            <Box sx={{ mt: 0.5 }}>
+              <StatusChip item={item} theme={theme} />
+            </Box>
+          </Box>
+          <Divider sx={{ my: 1.25, borderColor: theme.palette.divider }} />
+          <Typography sx={{ color: theme.palette.text.secondary, fontSize: 11 }}>
+            PIC
+          </Typography>
+          <Box sx={{ mt: 0.5, display: "flex", alignItems: "center", gap: 1 }}>
+            {item.assigneeId !== null && (
+              <Avatar
+                aria-hidden="true"
+                sx={{
+                  width: 32,
+                  height: 32,
+                  bgcolor: alpha(theme.palette.primary.main, 0.14),
+                  color: theme.palette.text.primary,
+                  fontSize: 10,
+                  fontWeight: 700,
+                }}
+              >
+                {inisial(item.pic || "")}
+              </Avatar>
+            )}
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                sx={{
+                  color: theme.palette.text.primary,
+                  fontSize: 12,
+                  fontWeight: 650,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {item.pic || "Belum ditentukan"}
+              </Typography>
+              <Typography
+                sx={{ color: theme.palette.text.secondary, fontSize: 10 }}
+              >
+                {!item.assigneeId
+                  ? "PIC belum ditentukan"
+                  : profile
+                    ? profile.error
+                      ? "Divisi tidak tersedia"
+                      : profile.divisi || "Divisi belum ditentukan"
+                    : "Memuat divisi..."}
+              </Typography>
+            </Box>
+          </Box>
+          {profile?.error && (
+            <Typography
+              role="alert"
+              sx={{
+                mt: 0.5,
+                color: theme.palette.error.main,
+                fontSize: 10,
+                overflowWrap: "anywhere",
+              }}
+            >
+              Divisi PIC tidak dapat dimuat: {profile.error}
+            </Typography>
+          )}
+          <Divider sx={{ my: 1.25, borderColor: theme.palette.divider }} />
+          <Typography sx={{ color: theme.palette.text.secondary, fontSize: 11 }}>
+            Tenggat
+          </Typography>
+          <Typography
+            sx={{
+              mt: 0.25,
+              color: tanggalLewat
+                ? theme.palette.error.main
+                : theme.palette.text.primary,
+              fontSize: 12,
+              fontWeight: 650,
+            }}
+          >
+            {formatTanggal(item.tenggat)}
+            {tanggalLewat ? " · Terlambat" : ""}
+          </Typography>
+          <Divider sx={{ my: 1.25, borderColor: theme.palette.divider }} />
+          <Typography sx={{ color: theme.palette.text.secondary, fontSize: 11 }}>
+            Dibuat oleh
+          </Typography>
+          <Typography
+            sx={{
+              mt: 0.25,
+              color: theme.palette.text.primary,
+              fontSize: 12,
+              fontWeight: 650,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {item.dibuatOleh || "Tidak tersedia"}
+          </Typography>
+          <Divider sx={{ my: 1.25, borderColor: theme.palette.divider }} />
+          <Typography sx={{ color: theme.palette.text.secondary, fontSize: 11 }}>
+            Dari meeting
+          </Typography>
+          {item.meetingId ? (
+            <Link
+              component={RouterLink}
+              to={detailMeetingPath(item.meetingId)}
+              underline="hover"
+              sx={{
+                mt: 0.5,
+                minHeight: 44,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 0.5,
+                color: theme.palette.mode === "dark" ? "#F5D98D" : "#795A14",
+                fontSize: 12,
+                overflowWrap: "anywhere",
+              }}
+            >
+              {item.judulMeeting || item.meeting}
+              <OpenInNewIcon aria-hidden="true" sx={{ flexShrink: 0, fontSize: 14 }} />
+            </Link>
+          ) : (
+            <Typography sx={{ mt: 0.5, color: theme.palette.text.primary, fontSize: 12 }}>
+              Meeting tidak tersedia
+            </Typography>
+          )}
+          <Box
+            sx={{
+              mt: 1.5,
+              p: 1.25,
+              borderRadius: 1,
+              backgroundColor: alpha(
+                theme.palette.text.primary,
+                theme.palette.mode === "dark" ? 0.08 : 0.045,
+              ),
+            }}
+          >
+            <Typography
+              sx={{
+                color: theme.palette.text.secondary,
+                fontSize: 10,
+                lineHeight: 1.5,
+              }}
+            >
+              Status hanya dapat diperbarui oleh PIC. Admin memantau.
+            </Typography>
+          </Box>
+        </Card>
+        <Card
+          component="section"
+          aria-label="Lampiran tindak lanjut"
+          elevation={0}
+          sx={{
+            p: { xs: 2, md: 2.25 },
+            border: `1px solid ${theme.palette.divider}`,
+            borderRadius: 1.5,
+            backgroundColor: theme.palette.background.paper,
+          }}
+        >
+          <Typography
+            component="h2"
+            sx={{ color: theme.palette.text.primary, fontSize: 16, fontWeight: 700 }}
+          >
+            Lampiran
+          </Typography>
+          <Typography sx={{ mt: 1, color: theme.palette.text.secondary, fontSize: 12, lineHeight: 1.6 }}>
+            Lampiran tindak lanjut belum didukung oleh database dan API yang tersedia.
+          </Typography>
+        </Card>
+      </Box>
     </Box>
   );
 }
 
 export default function TindakLanjutPage() {
-  const [mounted, setMounted] = useState(true);
-  const [cari, setCari] = useState("");
-  const [picFilter, setPicFilter] = useState("Semua PIC");
-  const [meetingFilter, setMeetingFilter] = useState("Semua meeting");
-  const [statusChip, setStatusChip] = useState("Semua");
+  const theme = useTheme();
+  const [items, setItems] = useState([]);
+  const [search, setSearch] = useState("");
+  const [view, setView] = useState("papan");
   const [selectedTL, setSelectedTL] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const hariIni = tanggalHariIni();
 
-  const avatarStyle = {
-    width: 30,
-    height: 30,
-    bgcolor: "rgba(109, 40, 217, 0.14)",
-    color: WARNA.ungu,
-    fontSize: 11,
-    fontWeight: 700,
+  useEffect(() => {
+    const controller = new AbortController();
+    ambilTindakLanjut({ signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setItems(data);
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Data tindak lanjut tidak dapat dimuat.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("id-ID");
+    if (!query) return items;
+    return items.filter((item) =>
+      [item.judul, item.pic, item.meeting, item.kode]
+        .filter(Boolean)
+        .some((value) => value.toLocaleLowerCase("id-ID").includes(query)),
+    );
+  }, [items, search]);
+
+  const summary = useMemo(() => {
+    const selesai = items.filter((item) => item.statusApi === "selesai").length;
+    const total = items.length;
+    const terlambatCount = items.filter((item) => terlambat(item, hariIni)).length;
+    return {
+      selesai,
+      total,
+      terlambat: terlambatCount,
+      progress: total ? Math.round((selesai / total) * 100) : 0,
+    };
+  }, [hariIni, items]);
+
+  const tampilkanDetail = (item) => setSelectedTL(item);
+  const cobaMuatLagi = () => {
+    setLoading(true);
+    setError("");
+    setReloadKey((key) => key + 1);
   };
 
-  const counts = useMemo(() => {
-    const semua = daftarTindakLanjut.length;
-    const belum = daftarTindakLanjut.filter((x) => x.status === "Belum dimulai").length;
-    const proses = daftarTindakLanjut.filter((x) => x.status === "Proses").length;
-    const selesai = daftarTindakLanjut.filter((x) => x.status === "Selesai").length;
-    return { semua, belum, proses, selesai };
-  }, []);
-
-  const daftarTersaring = useMemo(() => {
-    const kunci = cari.trim().toLowerCase();
-    return daftarTindakLanjut.filter((item) => {
-      const cocokCari = kunci === "" || item.judul.toLowerCase().includes(kunci) || item.kodeTL.toLowerCase().includes(kunci) || item.kodeMeeting.toLowerCase().includes(kunci);
-      const cocokPic = picFilter === "Semua PIC" || item.pic === picFilter;
-      const cocokMeeting = meetingFilter === "Semua meeting" || item.kodeMeeting === meetingFilter || item.judulMeeting === meetingFilter;
-      const cocokStatus = statusChip === "Semua" || item.status === statusChip;
-      return cocokCari && cocokPic && cocokMeeting && cocokStatus;
-    });
-  }, [cari, picFilter, meetingFilter, statusChip]);
-
-  if (selectedTL) {
-    return (
-      <ThemeProvider theme={sipemaTheme}>
-        <Box sx={{ maxWidth: "1400px", width: "100%", margin: "0 auto" }}>
-          <DetailTindakLanjut data={selectedTL} onKembali={() => setSelectedTL(null)} />
-        </Box>
-      </ThemeProvider>
-    );
-  }
-
   return (
-    <ThemeProvider theme={sipemaTheme}>
-      <Box sx={{ maxWidth: "1400px", width: "100%", margin: "0 auto" }}>
-        <Box sx={{ mb: 2.5, ...(mounted ? animasiMasuk("0ms") : {}) }}>
-          <Typography variant="h5" sx={{ fontWeight: "bold", color: WARNA.teksGelap }}>
-            Tindak lanjut
-          </Typography>
-        </Box>
+    <Box sx={{ width: "100%", minWidth: 0, maxWidth: 1400, mx: "auto" }}>
+      {selectedTL ? (
+        <DetailTindakLanjut
+          key={selectedTL.id}
+          item={selectedTL}
+          onKembali={() => setSelectedTL(null)}
+          theme={theme}
+        />
+      ) : (
+        <>
+          <Card
+            component="section"
+            aria-label="Ringkasan tindak lanjut"
+            elevation={0}
+            sx={{
+              mb: 1.5,
+              p: { xs: 1.75, sm: 2 },
+              display: "flex",
+              alignItems: "center",
+              gap: { xs: 1.5, sm: 2 },
+              border: `1px solid ${theme.palette.divider}`,
+              borderRadius: 2,
+              backgroundColor: theme.palette.background.paper,
+            }}
+          >
+            <Typography
+              sx={{
+                minWidth: 62,
+                color: theme.palette.text.primary,
+                fontSize: { xs: 25, sm: 28 },
+                fontWeight: 750,
+                lineHeight: 1,
+              }}
+            >
+              {summary.progress}%
+            </Typography>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <LinearProgress
+                variant="determinate"
+                value={summary.progress}
+                aria-label={`${summary.progress}% tindak lanjut selesai`}
+                sx={{
+                  height: 6,
+                  borderRadius: 4,
+                  backgroundColor: alpha(theme.palette.primary.main, 0.13),
+                  "& .MuiLinearProgress-bar": {
+                    borderRadius: 4,
+                    backgroundColor: theme.palette.primary.main,
+                  },
+                }}
+              />
+              <Typography sx={{ mt: 0.75, color: theme.palette.text.secondary, fontSize: 11 }}>
+                {summary.selesai} dari {summary.total} tindak lanjut selesai
+                {" · "}
+                <Box
+                  component="span"
+                  sx={{ color: summary.terlambat ? theme.palette.error.main : "inherit" }}
+                >
+                  {summary.terlambat} terlambat
+                </Box>
+              </Typography>
+            </Box>
+          </Card>
 
-        <Card
-          elevation={0}
-          sx={{
-            borderRadius: 3,
-            padding: 3,
-            boxShadow: "0 1px 3px rgba(30, 20, 48, 0.02)",
-            border: `1px solid ${WARNA.garis}`,
-            backgroundColor: "#ffffff",
-            ...(mounted ? animasiMasuk("80ms") : {}),
-            "@media (max-width:700px)": { padding: 2 },
-            overflow: "hidden",
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 3 }}>
+          <Box
+            sx={{
+              mb: 1.5,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1.5,
+              flexWrap: "wrap",
+            }}
+          >
             <TextField
+              id="tindak-lanjut-search"
               size="small"
-              value={cari}
-              onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari tindak lanjut"
-              sx={{ width: "100%", maxWidth: 340, "@media (max-width:700px)": { maxWidth: "100%" }, "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon sx={{ color: WARNA.teksAbu, fontSize: 20 }} />
-                  </InputAdornment>
-                ),
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              sx={{
+                width: { xs: "100%", sm: 310 },
+                "& .MuiOutlinedInput-root": { backgroundColor: theme.palette.background.paper },
+              }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon
+                        aria-hidden="true"
+                        sx={{ color: theme.palette.text.secondary, fontSize: 18 }}
+                      />
+                    </InputAdornment>
+                  ),
+                },
               }}
             />
+            <ToggleButtonGroup
+              exclusive
+              value={view}
+              onChange={(_, value) => {
+                if (value) setView(value);
+              }}
+              aria-label="Tampilan tindak lanjut"
+              sx={{
+                height: 44,
+                backgroundColor: theme.palette.background.paper,
+                "& .MuiToggleButton-root": {
+                  minWidth: 68,
+                  px: 1.5,
+                  color: theme.palette.text.primary,
+                  borderColor: theme.palette.divider,
+                  textTransform: "none",
+                  fontSize: 12,
+                  "&.Mui-selected": {
+                    color: theme.palette.primary.contrastText,
+                    backgroundColor: theme.palette.primary.main,
+                    "&:hover": { backgroundColor: theme.palette.primary.dark },
+                  },
+                },
+              }}
+            >
+              <ToggleButton value="papan" aria-label="Tampilan papan">
+                Papan
+              </ToggleButton>
+              <ToggleButton value="daftar" aria-label="Tampilan daftar">
+                Daftar
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Box>
 
-          <TableContainer sx={{ maxWidth: "100%", borderRadius: 2, border: `1px solid ${WARNA.garis}`, overflow: "hidden" }}>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Tindak lanjut</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>PIC</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Tenggat</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Status</TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13, py: 1.5, backgroundColor: "#f7f5ff", borderBottom: `1px solid ${WARNA.garis}` }}>Aksi</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {daftarTersaring.map((item) => (
-                  <TableRow key={item.id} sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Box>
-                        <Typography sx={{ fontWeight: 700, color: WARNA.teks, fontSize: 13 }}>{item.judul}</Typography>
-                        <Typography sx={{ color: WARNA.teksRedupLembut, fontSize: 12, mt: 0.25 }}>{item.kodeTL} · {item.kodeMeeting}</Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <Avatar sx={{ ...avatarStyle }}>{item.picInisial}</Avatar>
-                        <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{item.pic}</Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>{item.tenggat}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Chip label={item.status} size="small" sx={{ height: 26, fontSize: 11, fontWeight: 600, borderRadius: 2, ...statusStyle(item.status) }} />
-                    </TableCell>
-                    <TableCell align="center" sx={{ py: 1.25, borderBottom: `1px solid ${WARNA.garis}` }}>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => setSelectedTL(item)}
+          {loading ? (
+            <Box
+              role="status"
+              sx={{
+                py: 6,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 1.25,
+                color: theme.palette.text.secondary,
+              }}
+            >
+              <CircularProgress size={20} color="inherit" />
+              <Typography sx={{ fontSize: 12 }}>Memuat tindak lanjut...</Typography>
+            </Box>
+          ) : error ? (
+            <Box sx={{ py: 5, textAlign: "center" }}>
+              <Typography role="alert" sx={{ mb: 1, color: theme.palette.error.main, fontSize: 12 }}>
+                {error}
+              </Typography>
+              <Button
+                onClick={cobaMuatLagi}
+                sx={{ minHeight: 44, color: theme.palette.primary.main }}
+              >
+                Coba lagi
+              </Button>
+            </Box>
+          ) : items.length === 0 ? (
+            <Card
+              elevation={0}
+              sx={{
+                p: 3,
+                textAlign: "center",
+                border: `1px solid ${theme.palette.divider}`,
+                backgroundColor: theme.palette.background.paper,
+              }}
+            >
+              <Typography sx={{ color: theme.palette.text.primary, fontSize: 13, fontWeight: 650 }}>
+                Belum ada tindak lanjut
+              </Typography>
+              <Typography sx={{ mt: 0.5, color: theme.palette.text.secondary, fontSize: 12 }}>
+                Data akan tampil di sini setelah tindak lanjut dibuat.
+              </Typography>
+            </Card>
+          ) : filteredItems.length === 0 ? (
+            <Typography sx={{ py: 5, color: theme.palette.text.secondary, textAlign: "center", fontSize: 12 }}>
+              Tidak ada tindak lanjut yang cocok dengan pencarian.
+            </Typography>
+          ) : view === "papan" ? (
+            <Box
+              component="section"
+              aria-label="Papan status tindak lanjut"
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" },
+                alignItems: "start",
+                gap: 1.25,
+              }}
+            >
+              {KOLOM_STATUS.map((kolom) => {
+                const dataKolom = filteredItems.filter(
+                  (item) => item.statusApi === kolom.value,
+                );
+                const status = warnaStatus(theme, kolom.value);
+                return (
+                  <Box
+                    key={kolom.value}
+                    component="section"
+                    aria-label={`${kolom.label}, ${dataKolom.length} tindak lanjut`}
+                    sx={{
+                      minWidth: 0,
+                      p: 1,
+                      display: "grid",
+                      alignContent: "start",
+                      gap: 1,
+                      borderRadius: 1.5,
+                      backgroundColor: alpha(
+                        theme.palette.text.primary,
+                        theme.palette.mode === "dark" ? 0.08 : 0.045,
+                      ),
+                    }}
+                  >
+                    <Box sx={{ px: 0.25, display: "flex", alignItems: "center", gap: 0.75 }}>
+                      <Box
+                        aria-hidden="true"
                         sx={{
-                          borderRadius: 2,
-                          textTransform: "none",
-                          fontWeight: 600,
-                          borderColor: "#e7dcfa",
-                          color: WARNA.ungu,
-                          "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
+                          width: 7,
+                          height: 7,
+                          flexShrink: 0,
+                          borderRadius: "50%",
+                          backgroundColor: status.color,
+                        }}
+                      />
+                      <Typography
+                        sx={{
+                          flex: 1,
+                          color: theme.palette.text.primary,
+                          fontSize: 12,
+                          fontWeight: 700,
                         }}
                       >
-                        Lihat
-                      </Button>
-                    </TableCell>
+                        {kolom.label}
+                      </Typography>
+                      <Typography
+                        aria-label={`${dataKolom.length} item`}
+                        sx={{ color: theme.palette.text.secondary, fontSize: 11 }}
+                      >
+                        {dataKolom.length}
+                      </Typography>
+                    </Box>
+                    {dataKolom.length > 0 ? (
+                      dataKolom.map((item) => (
+                        <KartuTindakLanjut
+                          key={item.id}
+                          item={item}
+                          theme={theme}
+                          hariIni={hariIni}
+                          onDetail={() => tampilkanDetail(item)}
+                        />
+                      ))
+                    ) : (
+                      <Typography
+                        sx={{
+                          px: 0.5,
+                          py: 1,
+                          color: theme.palette.text.secondary,
+                          fontSize: 11,
+                        }}
+                      >
+                        Tidak ada item.
+                      </Typography>
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+          ) : (
+            <TableContainer
+              component={Card}
+              elevation={0}
+              sx={{
+                maxWidth: "100%",
+                overflowX: "auto",
+                border: `1px solid ${theme.palette.divider}`,
+                borderRadius: 1.5,
+                backgroundColor: theme.palette.background.paper,
+              }}
+            >
+              <Table aria-label="Daftar tindak lanjut" sx={{ minWidth: 680 }}>
+                <TableHead>
+                  <TableRow sx={{ backgroundColor: alpha(theme.palette.text.primary, 0.035) }}>
+                    {["Tindak lanjut", "PIC", "Tenggat", "Status", "Aksi"].map((label) => (
+                      <TableCell
+                        key={label}
+                        align={label === "Aksi" ? "center" : "left"}
+                        sx={{
+                          color: theme.palette.text.secondary,
+                          borderColor: theme.palette.divider,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {label}
+                      </TableCell>
+                    ))}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Card>
-      </Box>
-    </ThemeProvider>
+                </TableHead>
+                <TableBody>
+                  {filteredItems.map((item) => (
+                    <TableRow key={item.id} hover>
+                      <TableCell sx={{ minWidth: 190, borderColor: theme.palette.divider }}>
+                        <Typography sx={{ color: theme.palette.text.primary, fontSize: 12, fontWeight: 650 }}>
+                          {item.judul}
+                        </Typography>
+                        <Typography sx={{ color: theme.palette.text.secondary, fontSize: 10 }}>
+                          {item.kode} · {item.judulMeeting || "Meeting tidak tersedia"}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ borderColor: theme.palette.divider, fontSize: 12 }}>
+                        {item.pic || "Tidak tersedia"}
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          borderColor: theme.palette.divider,
+                          color: terlambat(item, hariIni)
+                            ? theme.palette.error.main
+                            : theme.palette.text.primary,
+                          fontSize: 11,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {formatTanggal(item.tenggat)}
+                        {terlambat(item, hariIni) ? " · Terlambat" : ""}
+                      </TableCell>
+                      <TableCell sx={{ borderColor: theme.palette.divider }}>
+                        <StatusChip item={item} theme={theme} />
+                      </TableCell>
+                      <TableCell align="center" sx={{ borderColor: theme.palette.divider }}>
+                        <Button
+                          onClick={() => tampilkanDetail(item)}
+                          sx={{ minHeight: 44, color: theme.palette.primary.main, fontSize: 11 }}
+                        >
+                          Lihat detail
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </>
+      )}
+    </Box>
   );
 }

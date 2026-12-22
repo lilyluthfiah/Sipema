@@ -22,6 +22,7 @@ interface FollowUpRow extends RowDataPacket {
   assigneeName: string | null;
   assigneeUsername: string | null;
   dueDate: string;
+  createdAt: string;
   status: FollowUpStatus;
   decisions: string[] | string | null;
   createdById: number | null;
@@ -99,6 +100,7 @@ function followUpSelect() {
             f.title, f.assignee_id AS assigneeId, assignee.nama AS assigneeName,
             assignee.username AS assigneeUsername,
             DATE_FORMAT(f.due_date, '%Y-%m-%d') AS dueDate,
+            DATE_FORMAT(f.created_at, '%Y-%m-%d') AS createdAt,
             f.status, f.decisions, f.created_by AS createdById,
             creator.nama AS createdByName
           FROM follow_ups f
