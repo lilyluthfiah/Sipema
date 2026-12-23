@@ -164,27 +164,6 @@ const gayaKartu = (mounted) => ({
   ...(mounted ? animasiMasuk("80ms") : {}),
 });
 
-const gayaTombolUtama = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "8px",
-  flexShrink: 0,
-  padding: "10px 18px",
-  minHeight: 0,
-  border: 0,
-  borderRadius: "9px",
-  backgroundColor: WARNA.teksGelap,
-  color: "#ffffff",
-  fontSize: 12,
-  fontWeight: 700,
-  transition: "background-color 150ms ease, transform 150ms ease",
-  "&:hover": {
-    backgroundColor: "#150c24",
-    transform: "translateY(-1px)",
-  },
-  "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
-};
-
 const gayaTombolBatal = {
   padding: "10px 16px",
   minHeight: 0,
@@ -405,10 +384,9 @@ export default function DaftarMeetingSekretaris() {
         </Box>
         <Button
           variant="contained"
-          disableElevation
           startIcon={<IkonTambah />}
           onClick={bukaTambah}
-          sx={gayaTombolUtama}
+          sx={{ minHeight: 44, bgcolor: "primary.main", color: "primary.contrastText" }}
         >
           Buat meeting
         </Button>

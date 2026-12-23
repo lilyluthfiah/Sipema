@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/meeting-auth";
 import {
+  FollowUpConflictError,
   FollowUpInputError,
   getFollowUpById,
+  listFollowUpEvidence,
   parseFollowUpId,
   parseFollowUpInput,
   parseFollowUpStatus,
@@ -45,7 +47,15 @@ export async function GET(_request: Request, context: RouteContext) {
         { status: 404 },
       );
     }
-    return NextResponse.json({ success: true, data: { followUp } });
+    return NextResponse.json({
+      success: true,
+      data: {
+        followUp: {
+          ...followUp,
+          evidence: await listFollowUpEvidence(id, user),
+        },
+      },
+    });
   } catch (error) {
     console.error("GET /api/follow-ups/[id] error:", error);
     return NextResponse.json(
@@ -102,6 +112,12 @@ export async function PUT(request: Request, context: RouteContext) {
         { status: 400 },
       );
     }
+    if (error instanceof FollowUpConflictError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: 409 },
+      );
+    }
     console.error("PUT /api/follow-ups/[id] error:", error);
     return NextResponse.json(
       { success: false, message: "Tindak lanjut tidak dapat diperbarui." },
@@ -114,9 +130,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) return unauthorized();
-    if (user.role !== "Karyawan") {
+    if (user.role !== "Karyawan" && user.role !== "Admin") {
       return NextResponse.json(
-        { success: false, message: "Hanya PIC yang dapat memperbarui status tindak lanjut." },
+        { success: false, message: "Hanya PIC yang ditugaskan dapat memperbarui status tindak lanjut." },
         { status: 403 },
       );
     }

@@ -14,6 +14,7 @@ import {
   ubahTindakLanjutSekretarisPath,
 } from "../../router/rute";
 import { sipemaTheme, WARNA } from "../../theme/sipemaTheme";
+import PanelBuktiTindakLanjut from "../tindak-lanjut/PanelBuktiTindakLanjut";
 
 function formatTanggal(tanggal) {
   if (!tanggal) return "-";
@@ -129,22 +130,24 @@ export default function DetailTindakLanjutSekretaris() {
           >
             Kembali ke daftar tindak lanjut
           </Button>
-          <Button
-            onClick={() => navigate(ubahTindakLanjutSekretarisPath(data.id))}
-            variant="contained"
-            startIcon={<EditOutlinedIcon />}
-            sx={{
-              backgroundColor: "#1f2937",
-              color: "#ffffff",
-              textTransform: "none",
-              borderRadius: 2,
-              fontWeight: 600,
-              boxShadow: "none",
-              "&:hover": { backgroundColor: "#374151" },
-            }}
-          >
-            Ubah tindak lanjut
-          </Button>
+          {!data.minuteDecisionId && (
+            <Button
+              onClick={() => navigate(ubahTindakLanjutSekretarisPath(data.id))}
+              variant="contained"
+              startIcon={<EditOutlinedIcon />}
+              sx={{
+                backgroundColor: "#1f2937",
+                color: "#ffffff",
+                textTransform: "none",
+                borderRadius: 2,
+                fontWeight: 600,
+                boxShadow: "none",
+                "&:hover": { backgroundColor: "#374151" },
+              }}
+            >
+              Ubah tindak lanjut
+            </Button>
+          )}
         </Box>
 
         <Box sx={{ mb: 3 }}>
@@ -209,6 +212,11 @@ export default function DetailTindakLanjutSekretaris() {
             </Box>
           </Box>
         </Card>
+        <PanelBuktiTindakLanjut
+          followUpId={data.id}
+          assigneeId={data.assigneeId}
+          evidence={data.evidence}
+        />
       </Box>
     </ThemeProvider>
   );

@@ -12,6 +12,10 @@ function tindakLanjutDariApi(followUp) {
   }
   return {
     id: Number(followUp.id),
+    minuteDecisionId: followUp.minuteDecisionId === null ||
+      followUp.minuteDecisionId === undefined
+      ? null
+      : Number(followUp.minuteDecisionId),
     kode: `TL-${String(followUp.id).padStart(3, "0")}`,
     meetingId: followUp.meetingId === null ? null : Number(followUp.meetingId),
     kodeMeeting: followUp.meetingId === null
@@ -30,6 +34,7 @@ function tindakLanjutDariApi(followUp) {
     status: STATUS_TAMPIL[followUp.status] || followUp.status,
     statusApi: followUp.status,
     keputusan: followUp.decisions,
+    evidence: Array.isArray(followUp.evidence) ? followUp.evidence : [],
   };
 }
 
@@ -77,4 +82,58 @@ export async function ubahStatusTindakLanjut(id, status, options = {}) {
     },
   );
   return tindakLanjutDariApi(data.followUp);
+}
+
+export function ambilPICNotulen(options = {}) {
+  return requestApi("/api/follow-ups/assignees", options).then((data) =>
+    data.assignees.map((assignee) => ({
+      id: Number(assignee.id),
+      nama: assignee.name,
+      username: assignee.username,
+      peran: assignee.role,
+    })),
+  );
+}
+
+export function buatTindakLanjutDariKeputusan(input, options = {}) {
+  return requestApi("/api/follow-ups/from-minute-decision", {
+    ...options,
+    method: "POST",
+    body: JSON.stringify({
+      decisionId: Number(input.decisionId),
+      title: input.title,
+      assigneeId: Number(input.assigneeId),
+      dueDate: input.dueDate,
+    }),
+  });
+}
+
+export function ambilBuktiTindakLanjut(id, options = {}) {
+  return requestApi(
+    `/api/follow-ups/${encodeURIComponent(id)}/evidence`,
+    options,
+  ).then((data) => data.evidence);
+}
+
+export async function uploadBuktiTindakLanjut(id, file, options = {}) {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(
+    `/api/follow-ups/${encodeURIComponent(id)}/evidence`,
+    {
+      credentials: "include",
+      method: "POST",
+      body: form,
+      signal: options.signal,
+    },
+  );
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.success) {
+    throw new Error(
+      typeof payload?.message === "string"
+        ? payload.message
+        : "Bukti tindak lanjut tidak dapat diunggah.",
+    );
+  }
+  return payload.data.evidence;
 }

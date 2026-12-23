@@ -12,6 +12,7 @@ export const rute = {
   detailMeeting: "/monitoring-meeting/:id",
   ubahMeeting: "/monitoring-meeting/:id/ubah",
   tindakLanjut: "/tindak-lanjut",
+  notulen: "/notulen",
   laporan: "/laporan",
   login: "/login",
 };
@@ -28,7 +29,6 @@ export const ruteSekretaris = {
   detailTindakLanjut: "/sekretaris/tindak-lanjut/:id",
   ubahTindakLanjut: "/sekretaris/tindak-lanjut/:id/ubah",
   dokumentasi: "/sekretaris/dokumentasi",
-  laporan: "/sekretaris/laporan",
 };
 
 export const ruteKaryawan = {
@@ -38,6 +38,8 @@ export const ruteKaryawan = {
   detailMeeting: "/karyawan/meeting/:id",
   tindakLanjut: "/karyawan/tindak-lanjut",
   detailTindakLanjut: "/karyawan/tindak-lanjut/:id",
+  notulen: "/karyawan/notulen",
+  detailNotulen: "/karyawan/notulen/:id",
 };
 
 /* Urutan & isi menu sidebar Admin. `path` dipakai sebagai tujuan Link/NavLink. */
@@ -47,6 +49,7 @@ export const menuNavigasi = [
   { nama: "Hak akses", path: rute.hakAkses },
   { nama: "Monitoring meeting", path: rute.monitoringMeeting },
   { nama: "Tindak lanjut", path: rute.tindakLanjut },
+  { nama: "Notulen Meeting", path: rute.notulen },
   { nama: "Laporan", path: rute.laporan },
 ];
 
@@ -57,13 +60,13 @@ export const menuNavigasiSekretaris = [
   { nama: "Notulen Meeting", path: ruteSekretaris.notulen },
   { nama: "Tindak lanjut", path: ruteSekretaris.tindakLanjut },
   { nama: "Dokumentasi", path: ruteSekretaris.dokumentasi },
-  { nama: "Laporan", path: ruteSekretaris.laporan },
 ];
 
 export const menuNavigasiKaryawan = [
   { nama: "Beranda", path: ruteKaryawan.beranda },
   { nama: "Jadwal meeting", path: ruteKaryawan.meeting },
   { nama: "Tindak lanjut saya", path: ruteKaryawan.tindakLanjut },
+  { nama: "Notulen Meeting", path: ruteKaryawan.notulen },
 ];
 
 export function detailMeetingPath(id) {
@@ -96,4 +99,20 @@ export function detailMeetingKaryawanPath(id) {
 
 export function detailTindakLanjutKaryawanPath(id) {
   return `${ruteKaryawan.tindakLanjut}/${id}`;
+}
+
+export function buatNotulenSekretarisPath(meetingId) {
+  return `${ruteSekretaris.notulen}/buat/${meetingId}`;
+}
+
+export function detailNotulenSekretarisPath(id) {
+  return `${ruteSekretaris.notulen}/${id}`;
+}
+
+export function ubahNotulenSekretarisPath(id) {
+  return `${ruteSekretaris.notulen}/${id}/edit`;
+}
+
+export function detailNotulenKaryawanPath(id) {
+  return `${ruteKaryawan.notulen}/${id}`;
 }
