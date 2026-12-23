@@ -1,6 +1,8 @@
 import { createTheme } from "@mui/material/styles";
 
 export const WARNA = {
+  navy: "#091827",
+  emas: "#D9B760",
   ungu: "#6d28d9",
   unguHover: "#5b21b6",
   unguLight: "#a78bfa",

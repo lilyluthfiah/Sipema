@@ -272,22 +272,39 @@ export default function DashboardSekretaris() {
   };
 
   useEffect(() => {
-    const controller = new AbortController();
-    ambilMeetings({}, { signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setMeetings(data);
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
+    let controller = null;
+    let initialLoad = true;
+    const refresh = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      const activeController = controller;
+      setPesanError("");
+      try {
+        setMeetings(
+          await ambilMeetings({}, { signal: activeController.signal }),
+        );
+      } catch (error) {
+        if (!activeController.signal.aborted) {
           setPesanError(
-            error instanceof Error ? error.message : "Data meeting tidak dapat dimuat.",
+            error instanceof Error
+              ? error.message
+              : "Data meeting tidak dapat dimuat.",
           );
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setSedangMemuat(false);
-      });
-    return () => controller.abort();
+      } finally {
+        if (!activeController.signal.aborted && initialLoad) {
+          initialLoad = false;
+          setSedangMemuat(false);
+        }
+      }
+    };
+
+    void refresh();
+    const interval = window.setInterval(refresh, 60_000);
+    return () => {
+      window.clearInterval(interval);
+      controller?.abort();
+    };
   }, []);
 
   const tema = useMemo(() => buatTema(mode), [mode]);

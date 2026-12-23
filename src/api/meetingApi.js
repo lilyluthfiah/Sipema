@@ -7,10 +7,6 @@ const STATUS_TAMPIL = {
   dibatalkan: "Dibatalkan",
 };
 
-const STATUS_API = Object.fromEntries(
-  Object.entries(STATUS_TAMPIL).map(([api, label]) => [label, api]),
-);
-
 function formatTanggal(value, options) {
   if (!value) return "";
   const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
@@ -108,7 +104,6 @@ export async function simpanMeeting(input, id, options = {}) {
       ? input.agenda.join("\n")
       : input.agenda,
     participantIds: input.daftarPesertaIds,
-    status: input.statusApi || STATUS_API[input.status] || "terjadwal",
     notes: input.catatan,
   };
   const data = await requestApi(
@@ -119,6 +114,18 @@ export async function simpanMeeting(input, id, options = {}) {
       ...options,
       method: id ? "PUT" : "POST",
       body: JSON.stringify(payload),
+    },
+  );
+  return data.meeting ? meetingDariApi(data.meeting) : null;
+}
+
+export async function batalkanMeeting(id, reason, options = {}) {
+  const data = await requestApi(
+    `/api/meetings/${encodeURIComponent(id)}/cancel`,
+    {
+      ...options,
+      method: "POST",
+      body: JSON.stringify({ reason }),
     },
   );
   return data.meeting ? meetingDariApi(data.meeting) : null;

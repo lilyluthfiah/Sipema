@@ -71,10 +71,7 @@ export async function POST(request: Request) {
       );
     }
     const input = parseMeetingInput(body);
-    const id = await createMeeting(
-      { ...input, status: "terjadwal" },
-      user.id,
-    );
+    const id = await createMeeting(input, user.id);
     const meeting = await getMeetingById(id, user);
     return NextResponse.json(
       {
