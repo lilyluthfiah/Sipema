@@ -25,9 +25,15 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router-dom";
-import { ambilTindakLanjut } from "../../api/followUpApi";
+import {
+  ambilBuktiTindakLanjut,
+  ambilTindakLanjut,
+  ubahStatusTindakLanjut,
+} from "../../api/followUpApi";
+import { useAuth } from "../../auth/AuthContext";
 import { ambilPengguna } from "../../api/usersApi";
 import { detailMeetingPath } from "../../router/rute";
+import PanelBuktiTindakLanjut from "../tindak-lanjut/PanelBuktiTindakLanjut";
 
 const KOLOM_STATUS = [
   { value: "belum_dimulai", label: "Belum dimulai" },
@@ -212,16 +218,64 @@ function KartuTindakLanjut({ item, theme, hariIni, onDetail }) {
 }
 
 function DetailTindakLanjut({ item, onKembali, theme }) {
-  const tanggalLewat = terlambat(item, tanggalHariIni());
+  const { pengguna } = useAuth();
+  const [status, setStatus] = useState(item.statusApi);
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusError, setStatusError] = useState("");
   const [picProfile, setPicProfile] = useState(null);
+  const [evidence, setEvidence] = useState(item.evidence || []);
+  const [evidenceError, setEvidenceError] = useState("");
+  const statusLabel = KOLOM_STATUS.find((entry) => entry.value === status)?.label || item.status;
+  const statusItem = { ...item, statusApi: status, status: statusLabel };
+  const tanggalLewat = terlambat(statusItem, tanggalHariIni());
+  const isAssignedAdmin =
+    pengguna?.peran === "Admin" &&
+    pengguna.id != null &&
+    item.assigneeId != null &&
+    Number(pengguna.id) === Number(item.assigneeId);
   const profile = picProfile?.assigneeId === item.assigneeId ? picProfile : null;
   const urutanStatus = KOLOM_STATUS.findIndex(
-    (status) => status.value === item.statusApi,
+    (entry) => entry.value === status,
   );
   const statusAktif = Math.max(0, urutanStatus);
   const tanggalParts = formatTanggal(item.tenggat).split(" ");
   const hari = item.tenggat ? String(Number(item.tenggat.slice(8, 10))) : "--";
   const bulan = item.tenggat ? tanggalParts[1]?.toLocaleUpperCase("id-ID") : "";
+
+  const perbaruiStatus = async (nextStatus) => {
+    setStatusSaving(true);
+    setStatusError("");
+    try {
+      const updated = await ubahStatusTindakLanjut(item.id, nextStatus);
+      setStatus(updated.statusApi);
+    } catch (requestError) {
+      setStatusError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Status tindak lanjut tidak dapat diperbarui.",
+      );
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    ambilBuktiTindakLanjut(item.id, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setEvidence(data);
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) {
+          setEvidenceError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Bukti tindak lanjut tidak dapat dimuat.",
+          );
+        }
+      });
+    return () => controller.abort();
+  }, [item.id]);
 
   useEffect(() => {
     if (item.assigneeId === null) return undefined;
@@ -335,7 +389,7 @@ function DetailTindakLanjut({ item, onKembali, theme }) {
               >
                 {item.judul}
               </Typography>
-              <StatusChip item={item} theme={theme} />
+              <StatusChip item={statusItem} theme={theme} />
             </Box>
             <Typography
               sx={{
@@ -355,7 +409,7 @@ function DetailTindakLanjut({ item, onKembali, theme }) {
 
         <Box
           component="ol"
-          aria-label={`Tahapan status, saat ini ${item.status}`}
+          aria-label={`Tahapan status, saat ini ${statusLabel}`}
           sx={{
             m: 0,
             p: 0,
@@ -434,6 +488,42 @@ function DetailTindakLanjut({ item, onKembali, theme }) {
             );
           })}
         </Box>
+        {isAssignedAdmin && (
+          <Box sx={{ mt: 1.5, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+            <Typography sx={{ mr: 0.5, color: "#B9C7D6", fontSize: 11 }}>
+              Perbarui progres:
+            </Typography>
+            {KOLOM_STATUS.map((entry) => (
+              <Button
+                key={entry.value}
+                variant={status === entry.value ? "contained" : "outlined"}
+                disabled={statusSaving || status === entry.value}
+                onClick={() => void perbaruiStatus(entry.value)}
+                sx={{
+                  minHeight: 44,
+                  ...(status === entry.value
+                    ? {}
+                    : {
+                        color: "#F5D98D",
+                        borderColor: "#F5D98D",
+                        "&:hover": { borderColor: "#F5D98D" },
+                      }),
+                  "&:focus-visible": {
+                    outline: "3px solid #D9B760",
+                    outlineOffset: 2,
+                  },
+                }}
+              >
+                {entry.label}
+              </Button>
+            ))}
+          </Box>
+        )}
+        {statusError && (
+          <Typography role="alert" sx={{ mt: 1, color: "#FFB4AB", fontSize: 12 }}>
+            {statusError}
+          </Typography>
+        )}
       </Card>
 
       <Box
@@ -624,7 +714,7 @@ function DetailTindakLanjut({ item, onKembali, theme }) {
               Status
             </Typography>
             <Box sx={{ mt: 0.5 }}>
-              <StatusChip item={item} theme={theme} />
+              <StatusChip item={statusItem} theme={theme} />
             </Box>
           </Box>
           <Divider sx={{ my: 1.25, borderColor: theme.palette.divider }} />
@@ -762,31 +852,22 @@ function DetailTindakLanjut({ item, onKembali, theme }) {
                 lineHeight: 1.5,
               }}
             >
-              Status hanya dapat diperbarui oleh PIC. Admin memantau.
+              {isAssignedAdmin
+                ? "Anda terdaftar sebagai PIC dan dapat memperbarui progres."
+                : "Status hanya dapat diperbarui oleh PIC. Admin memantau."}
             </Typography>
           </Box>
         </Card>
-        <Card
-          component="section"
-          aria-label="Lampiran tindak lanjut"
-          elevation={0}
-          sx={{
-            p: { xs: 2, md: 2.25 },
-            border: `1px solid ${theme.palette.divider}`,
-            borderRadius: 1.5,
-            backgroundColor: theme.palette.background.paper,
-          }}
-        >
-          <Typography
-            component="h2"
-            sx={{ color: theme.palette.text.primary, fontSize: 16, fontWeight: 700 }}
-          >
-            Lampiran
+        {evidenceError && (
+          <Typography role="alert" sx={{ mt: 1.5, color: theme.palette.error.main, fontSize: 12 }}>
+            {evidenceError}
           </Typography>
-          <Typography sx={{ mt: 1, color: theme.palette.text.secondary, fontSize: 12, lineHeight: 1.6 }}>
-            Lampiran tindak lanjut belum didukung oleh database dan API yang tersedia.
-          </Typography>
-        </Card>
+        )}
+        <PanelBuktiTindakLanjut
+          followUpId={item.id}
+          assigneeId={item.assigneeId}
+          evidence={evidence}
+        />
       </Box>
     </Box>
   );
@@ -859,7 +940,10 @@ export default function TindakLanjutPage() {
         <DetailTindakLanjut
           key={selectedTL.id}
           item={selectedTL}
-          onKembali={() => setSelectedTL(null)}
+          onKembali={() => {
+            setSelectedTL(null);
+            setReloadKey((key) => key + 1);
+          }}
           theme={theme}
         />
       ) : (

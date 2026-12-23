@@ -91,6 +91,17 @@ Setelah migrasi meeting diterapkan, terapkan `database/follow-ups.sql`.
 Tabel tindak lanjut mereferensikan meeting dan pengguna, dengan status
 `belum_dimulai`, `proses`, atau `selesai`.
 
+Untuk fitur Notulen Meeting, terapkan `database/meeting-minutes.sql` satu kali
+setelah tabel meeting dan tindak lanjut tersedia. Migrasi ini menambahkan
+`meeting_minutes`, `meeting_minute_decisions`, `follow_up_evidence`, serta
+relasi unik opsional dari keputusan notulen ke tindak lanjut. Migrasi bersifat
+additive dan tidak menghapus atau mengubah baris tindak lanjut lama.
+
+Satu meeting hanya memiliki satu notulen. Keputusan notulen menjadi sumber
+tindak lanjut melalui `follow_ups.minute_decision_id`; indeks unik mencegah
+keputusan yang sama dibuat menjadi lebih dari satu tindak lanjut. File bukti
+PDF/JPG/JPEG/PNG disimpan di MySQL dengan ukuran maksimum 10 MB.
+
 Untuk menyimpan konfigurasi hak akses Admin, terapkan migrasi
 `database/role-permissions.sql` setelah tabel `roles` tersedia. Migrasi ini
 menambah tabel konfigurasi dan mengisi nilai awal tanpa menimpa izin yang sudah
@@ -118,7 +129,18 @@ path `/api` ke backend lokal di port 3000.
 | `POST` | `/api/follow-ups` | Admin, Sekretaris |
 | `GET` | `/api/follow-ups/:id` | Admin/Sekretaris; Karyawan PIC tugas tersebut |
 | `PUT` | `/api/follow-ups/:id` | Admin, Sekretaris |
-| `PATCH` | `/api/follow-ups/:id` | Karyawan PIC, hanya memperbarui status |
+| `PATCH` | `/api/follow-ups/:id` | PIC Karyawan/Admin, hanya memperbarui status |
+| `GET` | `/api/meeting-minutes` | Admin/Sekretaris; Karyawan peserta meeting |
+| `POST` | `/api/meeting-minutes` | Sekretaris, membuat draft untuk meeting selesai |
+| `GET` | `/api/meeting-minutes/:id` | Admin/Sekretaris; Karyawan peserta, notulen final |
+| `PUT` | `/api/meeting-minutes/:id` | Sekretaris, hanya draft |
+| `DELETE` | `/api/meeting-minutes/:id` | Sekretaris, hanya draft |
+| `POST` | `/api/meeting-minutes/:id/finalize` | Sekretaris, hanya draft meeting selesai |
+| `GET` | `/api/follow-ups/assignees` | Sekretaris |
+| `POST` | `/api/follow-ups/from-minute-decision` | Sekretaris, keputusan notulen final |
+| `GET` | `/api/follow-ups/:id/evidence` | Admin/Sekretaris; Karyawan PIC |
+| `POST` | `/api/follow-ups/:id/evidence` | PIC Karyawan/Admin |
+| `GET` | `/api/follow-ups/:id/evidence/:evidenceId` | Admin/Sekretaris; Karyawan PIC |
 | `GET` | `/api/admin/dashboard-stats` | Admin |
 | `GET` | `/api/admin/permissions` | Admin |
 | `PUT` | `/api/admin/permissions` | Admin |
@@ -133,3 +155,19 @@ pengguna langsung dari database.
 
 Koneksi database dibuka lewat connection pool di `lib/db.ts`. Jangan
 menambahkan kredensial ke source control.
+
+## Pengujian fitur Notulen
+
+Jalankan dari folder `server`:
+
+```bash
+npm run typecheck
+node --test scripts/tests/follow-up-evidence.test.mjs
+```
+
+Jalankan backend dengan `npm run dev` dan frontend Vite dari root repository
+dengan `npm run dev`. Login sebagai Sekretaris untuk membuat dan memfinalisasi
+notulen dari meeting berstatus selesai, lalu pilih salah satu keputusan untuk
+membuat tindak lanjut. Login sebagai PIC untuk memperbarui status dan
+mengunggah bukti; Admin dan Sekretaris dapat melihat perkembangan serta
+mengunduh bukti.

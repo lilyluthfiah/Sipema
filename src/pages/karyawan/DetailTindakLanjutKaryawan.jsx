@@ -7,6 +7,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import { ambilTindakLanjutById, ubahStatusTindakLanjut } from "../../api/followUpApi";
 import { ruteKaryawan } from "../../router/rute";
+import PanelBuktiTindakLanjut from "../tindak-lanjut/PanelBuktiTindakLanjut";
 
 export default function DetailTindakLanjutKaryawan() {
   const navigate = useNavigate();
@@ -39,7 +40,11 @@ export default function DetailTindakLanjutKaryawan() {
     setSedangMenyimpan(true);
     setPesanError("");
     try {
-      setData(await ubahStatusTindakLanjut(id, status));
+      const updated = await ubahStatusTindakLanjut(id, status);
+      setData((current) => ({
+        ...updated,
+        evidence: current?.evidence || [],
+      }));
     } catch (error) {
       setPesanError(error instanceof Error ? error.message : "Status tindak lanjut tidak dapat diperbarui.");
     } finally {
@@ -111,6 +116,11 @@ export default function DetailTindakLanjutKaryawan() {
                 </Button>
               ))}
             </Box>
+            <PanelBuktiTindakLanjut
+              followUpId={data.id}
+              assigneeId={data.assigneeId}
+              evidence={data.evidence}
+            />
             <Button
               startIcon={<ArrowBackIcon />}
               onClick={() => navigate(ruteKaryawan.tindakLanjut)}

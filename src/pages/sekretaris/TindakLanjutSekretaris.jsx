@@ -353,26 +353,28 @@ export default function TindakLanjutSekretaris() {
                         >
                           Lihat
                         </Button>
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          startIcon={<EditOutlinedIcon />}
-                          onClick={() =>
-                            navigate(ubahTindakLanjutSekretarisPath(item.id))
-                          }
-                          sx={{
-                            borderColor: "#d1d5db",
-                            color: "#374151",
-                            textTransform: "none",
-                            borderRadius: 1.5,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            padding: "2px 12px",
-                            "&:hover": { backgroundColor: "#f3f4f6", borderColor: "#9ca3af" },
-                          }}
-                        >
-                          Ubah
-                        </Button>
+                        {!item.minuteDecisionId && (
+                          <Button
+                            variant="outlined"
+                            size="small"
+                            startIcon={<EditOutlinedIcon />}
+                            onClick={() =>
+                              navigate(ubahTindakLanjutSekretarisPath(item.id))
+                            }
+                            sx={{
+                              borderColor: "#d1d5db",
+                              color: "#374151",
+                              textTransform: "none",
+                              borderRadius: 1.5,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              padding: "2px 12px",
+                              "&:hover": { backgroundColor: "#f3f4f6", borderColor: "#9ca3af" },
+                            }}
+                          >
+                            Ubah
+                          </Button>
+                        )}
                       </Box>
                     </TableCell>
                   </TableRow>

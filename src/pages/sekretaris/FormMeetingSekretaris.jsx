@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
+import Checkbox from "@mui/material/Checkbox";
+import Chip from "@mui/material/Chip";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -15,6 +21,11 @@ import {
   simpanMeeting,
 } from "../../api/meetingApi";
 import { rute, ruteSekretaris } from "../../router/rute";
+import {
+  filterKaryawanByNama,
+  pilihSemuaPeserta,
+  ubahPilihanPeserta,
+} from "./meetingParticipants.js";
 
 function formKosong() {
   return {
@@ -48,15 +59,6 @@ function formDariMeeting(meeting) {
   };
 }
 
-function inisial(nama) {
-  return nama
-    .split(" ")
-    .map((bagian) => bagian[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
-
 function Field({ label, htmlFor, children }) {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
@@ -83,7 +85,9 @@ function FormMeetingSekretarisView() {
   const [karyawan, setKaryawan] = useState([]);
   const [sedangMemuat, setSedangMemuat] = useState(true);
   const [form, setForm] = useState(formKosong);
-  const [pesertaDipilih, setPesertaDipilih] = useState("");
+  const [dialogPesertaTerbuka, setDialogPesertaTerbuka] = useState(false);
+  const [cariPeserta, setCariPeserta] = useState("");
+  const [pesertaDraftIds, setPesertaDraftIds] = useState([]);
   const [pesanError, setPesanError] = useState("");
   const isEdit = Boolean(id);
 
@@ -121,24 +125,28 @@ function FormMeetingSekretarisView() {
     setPesanError("");
   };
 
-  const tambahPeserta = () => {
-    const userId = Number(pesertaDipilih);
-    if (!userId || form.daftarPesertaIds.includes(userId)) return;
-    setForm((sebelumnya) => ({
-      ...sebelumnya,
-      daftarPesertaIds: [...sebelumnya.daftarPesertaIds, userId],
-    }));
-    setPesertaDipilih("");
+  const bukaDialogPeserta = () => {
+    setPesertaDraftIds([...form.daftarPesertaIds]);
+    setCariPeserta("");
+    setDialogPesertaTerbuka(true);
   };
 
-  const hapusPeserta = (userId) => {
+  const simpanPilihanPeserta = () => {
     setForm((sebelumnya) => ({
       ...sebelumnya,
-      daftarPesertaIds: sebelumnya.daftarPesertaIds.filter(
-        (idPeserta) => idPeserta !== userId,
-      ),
+      daftarPesertaIds: [...pesertaDraftIds],
     }));
+    setPesanError("");
+    setDialogPesertaTerbuka(false);
   };
+
+  const karyawanTersaring = filterKaryawanByNama(karyawan, cariPeserta);
+
+  const namaPeserta = form.daftarPesertaIds
+    .map((participantId) =>
+      karyawan.find((employee) => employee.id === participantId),
+    )
+    .filter(Boolean);
 
   const simpan = async (event) => {
     event.preventDefault();
@@ -198,15 +206,6 @@ function FormMeetingSekretarisView() {
     );
   }
 
-  const opsiPeserta = karyawan.filter(
-    (employee) => !form.daftarPesertaIds.includes(employee.id),
-  );
-  const namaPeserta = form.daftarPesertaIds
-    .map((participantId) =>
-      karyawan.find((employee) => employee.id === participantId),
-    )
-    .filter(Boolean);
-
   return (
     <Box>
       <Button
@@ -234,7 +233,10 @@ function FormMeetingSekretarisView() {
         onSubmit={simpan}
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1.5fr) minmax(280px, 1fr)" },
+          gridTemplateColumns: {
+            xs: "1fr",
+            md: "minmax(0, 1.2fr) minmax(320px, 1fr)",
+          },
           gap: 1.5,
           alignItems: "start",
         }}
@@ -336,21 +338,6 @@ function FormMeetingSekretarisView() {
                 />
               </Field>
             )}
-            <Field label="Status meeting" htmlFor="meeting-status">
-              <TextField
-                id="meeting-status"
-                select
-                size="small"
-                value={form.statusApi}
-                onChange={ubahField("statusApi")}
-                fullWidth
-              >
-                <MenuItem value="terjadwal">Terjadwal</MenuItem>
-                <MenuItem value="berlangsung">Berlangsung</MenuItem>
-                <MenuItem value="selesai">Selesai</MenuItem>
-                <MenuItem value="dibatalkan">Dibatalkan</MenuItem>
-              </TextField>
-            </Field>
             <Field label="Agenda" htmlFor="meeting-agenda">
               <TextField
                 id="meeting-agenda"
@@ -365,17 +352,6 @@ function FormMeetingSekretarisView() {
                 fullWidth
               />
             </Field>
-            <Field label="Catatan" htmlFor="meeting-notes">
-              <TextField
-                id="meeting-notes"
-                multiline
-                minRows={2}
-                size="small"
-                value={form.catatan}
-                onChange={ubahField("catatan")}
-                fullWidth
-              />
-            </Field>
             {pesanError && (
               <Typography role="alert" sx={{ color: WARNA.bahaya, fontSize: 12 }}>
                 {pesanError}
@@ -386,6 +362,7 @@ function FormMeetingSekretarisView() {
                 pt: 1.5,
                 borderTop: `1px solid ${WARNA.garis}`,
                 display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
                 justifyContent: "flex-end",
                 gap: 1,
               }}
@@ -394,10 +371,15 @@ function FormMeetingSekretarisView() {
                 type="button"
                 variant="outlined"
                 onClick={() => navigate(basePath)}
+                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
               >
                 Batal
               </Button>
-              <Button type="submit" variant="contained">
+              <Button
+                type="submit"
+                variant="contained"
+                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+              >
                 Simpan meeting
               </Button>
             </Box>
@@ -413,90 +395,225 @@ function FormMeetingSekretarisView() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              mb: 1,
+              gap: 1,
+              mb: 1.5,
             }}
           >
             <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
-              Peserta
+              Peserta meeting
             </Typography>
-            <Typography sx={{ color: WARNA.teksRedup, fontSize: 11 }}>
-              {namaPeserta.length} orang
+            <Typography
+              aria-live="polite"
+              sx={{ color: WARNA.teksRedup, fontSize: 11 }}
+            >
+              {namaPeserta.length} dipilih
             </Typography>
           </Box>
-          <Box>
-            {namaPeserta.map((employee) => (
-              <Box
-                key={employee.id}
-                sx={{
-                  py: 0.75,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 1,
-                  borderBottom: `1px solid ${WARNA.garis}`,
-                }}
-              >
-                <Avatar
+          <Button
+            type="button"
+            variant="outlined"
+            fullWidth
+            onClick={bukaDialogPeserta}
+            sx={{ minHeight: 44, mb: 1.5 }}
+          >
+            Pilih peserta
+          </Button>
+          {namaPeserta.length === 0 ? (
+            <Typography
+              role="status"
+              sx={{ color: WARNA.teksRedup, fontSize: 12 }}
+            >
+              Belum ada peserta dipilih.
+            </Typography>
+          ) : (
+            <Box
+              role="group"
+              aria-label="Nama peserta yang dipilih"
+              sx={{
+                maxHeight: 200,
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 0.75,
+                overflowY: "auto",
+              }}
+            >
+              {namaPeserta.map((employee) => (
+                <Chip
+                  key={employee.id}
+                  label={employee.nama}
+                  variant="outlined"
                   sx={{
-                    width: 26,
-                    height: 26,
-                    bgcolor: WARNA.lavendel,
-                    color: WARNA.teksRedup,
-                    fontSize: 10,
-                    fontWeight: 700,
+                    maxWidth: "100%",
+                    "& .MuiChip-label": {
+                      overflowWrap: "anywhere",
+                      whiteSpace: "normal",
+                    },
                   }}
-                >
-                  {inisial(employee.nama)}
-                </Avatar>
-                <Typography sx={{ flex: 1, fontSize: 12 }}>
-                  {employee.nama}
-                </Typography>
-                <Button
-                  type="button"
-                  size="small"
-                  onClick={() => hapusPeserta(employee.id)}
-                  aria-label={`Hapus ${employee.nama}`}
-                >
-                  Hapus
-                </Button>
-              </Box>
-            ))}
-          </Box>
-          <Typography sx={{ mt: 1.5, mb: 0.75, fontSize: 11, fontWeight: 700 }}>
-            Tambah peserta
+                />
+              ))}
+            </Box>
+          )}
+          <Typography sx={{ mt: 1.5, color: WARNA.teksRedup, fontSize: 11 }}>
+            Peserta tersimpan bersama meeting saat Anda menekan Simpan meeting.
+          </Typography>
+        </Card>
+      </Box>
+      <Dialog
+        open={dialogPesertaTerbuka}
+        onClose={() => setDialogPesertaTerbuka(false)}
+        fullWidth
+        maxWidth="sm"
+        aria-labelledby="meeting-participants-dialog-title"
+      >
+        <DialogTitle id="meeting-participants-dialog-title">
+          Pilih peserta meeting
+        </DialogTitle>
+        <DialogContent dividers sx={{ display: "grid", gap: 1.5 }}>
+          <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+            Pilihan ini tersimpan bersama meeting setelah Anda menekan Simpan
+            meeting.
           </Typography>
           <Box
             sx={{
-              display: "grid",
-              gridTemplateColumns: "minmax(0, 1fr) auto",
-              gap: 0.75,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1,
             }}
           >
-            <TextField
-              select
-              size="small"
-              value={pesertaDipilih}
-              onChange={(event) => setPesertaDipilih(event.target.value)}
-              aria-label="Pilih karyawan"
-              fullWidth
-            >
-              <MenuItem value="">Pilih karyawan</MenuItem>
-              {opsiPeserta.map((employee) => (
-                <MenuItem key={employee.id} value={employee.id}>
-                  {employee.nama}
-                </MenuItem>
-              ))}
-            </TextField>
             <Button
               type="button"
               variant="outlined"
-              disabled={!pesertaDipilih}
-              onClick={tambahPeserta}
+              disabled={karyawanTersaring.length === 0}
+              onClick={() =>
+                setPesertaDraftIds((sebelumnya) =>
+                  pilihSemuaPeserta(
+                    sebelumnya,
+                    karyawanTersaring.map((employee) => employee.id),
+                  ),
+                )
+              }
+              sx={{ minHeight: 44 }}
             >
-              + Tambah
+              Pilih Semua
+            </Button>
+            <Button
+              type="button"
+              variant="outlined"
+              disabled={pesertaDraftIds.length === 0}
+              onClick={() => setPesertaDraftIds([])}
+              sx={{ minHeight: 44 }}
+            >
+              Batalkan Pilihan
             </Button>
           </Box>
-        </Card>
-      </Box>
+          <TextField
+            id="meeting-participant-search"
+            label="Cari karyawan berdasarkan nama"
+            size="small"
+            autoFocus
+            value={cariPeserta}
+            onChange={(event) => setCariPeserta(event.target.value)}
+            fullWidth
+            sx={{
+              "& .MuiOutlinedInput-notchedOutline": {
+                borderColor: WARNA.teksRedup,
+              },
+            }}
+          />
+          <Typography sx={{ color: WARNA.teksRedup, fontSize: 11 }}>
+            Pilih Semua berlaku untuk karyawan yang tampil pada daftar.
+          </Typography>
+          <Typography aria-live="polite" sx={{ fontSize: 12, fontWeight: 700 }}>
+            {pesertaDraftIds.length} peserta dipilih
+          </Typography>
+          <Box
+            role="group"
+            aria-label="Daftar karyawan"
+            sx={{
+              maxHeight: { xs: "40vh", sm: 360 },
+              overflowY: "auto",
+              display: "grid",
+              gap: 0.5,
+              p: 1,
+              border: `1px solid ${WARNA.garis}`,
+              borderRadius: 1,
+            }}
+          >
+            {karyawanTersaring.length === 0 ? (
+              <Typography
+                role="status"
+                sx={{ py: 1, color: WARNA.teksRedup, fontSize: 12 }}
+              >
+                {karyawan.length === 0
+                  ? "Tidak ada karyawan aktif yang tersedia."
+                  : "Tidak ada karyawan yang cocok dengan pencarian."}
+              </Typography>
+            ) : (
+              karyawanTersaring.map((employee) => (
+                <FormControlLabel
+                  key={employee.id}
+                  control={
+                    <Checkbox
+                      checked={pesertaDraftIds.includes(employee.id)}
+                      onChange={(event) =>
+                        setPesertaDraftIds((sebelumnya) =>
+                          ubahPilihanPeserta(
+                            sebelumnya,
+                            employee.id,
+                            event.target.checked,
+                          ),
+                        )
+                      }
+                    />
+                  }
+                  label={employee.nama}
+                  sx={{
+                    m: 0,
+                    width: "100%",
+                    minHeight: 44,
+                    px: 0.5,
+                    borderBottom: `1px solid ${WARNA.garis}`,
+                    cursor: "pointer",
+                    "& .MuiFormControlLabel-label": {
+                      flex: 1,
+                      color: WARNA.teks,
+                      fontSize: 12,
+                    },
+                  }}
+                />
+              ))
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions
+          sx={{
+            p: 2,
+            gap: 1,
+            flexDirection: { xs: "column", sm: "row" },
+            alignItems: { xs: "stretch", sm: "center" },
+            "& > :not(style) ~ :not(style)": { ml: 0 },
+          }}
+        >
+          <Button
+            type="button"
+            variant="outlined"
+            onClick={() => setDialogPesertaTerbuka(false)}
+            sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+          >
+            Batal
+          </Button>
+          <Button
+            type="button"
+            variant="contained"
+            onClick={simpanPilihanPeserta}
+            sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+          >
+            Simpan Peserta
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

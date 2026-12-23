@@ -3,25 +3,18 @@ import { createTheme, ThemeProvider } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import MenuIcon from "@mui/icons-material/Menu";
-import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
-import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
-import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
-import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import { useAuth } from "../../auth/AuthContext";
 import { ambilMeetings } from "../../api/meetingApi";
 import { menuNavigasiSekretaris, rute, ruteSekretaris } from "../../router/rute";
+import DashboardHeader from "../../components/DashboardHeader";
 
 const TEMA_KEY = "sipema_tema";
 
@@ -32,7 +25,7 @@ function buatTema(mode) {
       mode,
       primary: {
         main: gelap ? "#D9B760" : "#B98A2E",
-        contrastText: gelap ? "#091827" : "#FFFFFF",
+        contrastText: "#091827",
       },
       background: {
         default: gelap ? "#091827" : "#F4F7FB",
@@ -43,9 +36,15 @@ function buatTema(mode) {
         secondary: gelap ? "#B9C7D6" : "#60758A",
       },
       divider: gelap ? "#29465F" : "#DCE5EF",
-      error: { main: "#D95757" },
-      success: { main: "#2FA66A" },
-      warning: { main: "#D9B760" },
+      error: { main: gelap ? "#FFB4AB" : "#B42318" },
+      success: {
+        main: gelap ? "#2FA66A" : "#256440",
+        contrastText: gelap ? "#091827" : "#FFFFFF",
+      },
+      warning: {
+        main: gelap ? "#D9B760" : "#795A14",
+        contrastText: gelap ? "#091827" : "#FFFFFF",
+      },
       info: { main: "#5E9BBE" },
     },
     typography: {
@@ -58,7 +57,30 @@ function buatTema(mode) {
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { borderRadius: 9, minHeight: 44, boxShadow: "none" },
+          root: {
+            borderRadius: 9,
+            minHeight: 44,
+            boxShadow: "none",
+            "&:focus-visible": {
+              outline: `3px solid ${gelap ? "#D9B760" : "#091827"}`,
+              outlineOffset: 2,
+            },
+          },
+          textPrimary: { color: gelap ? "#D9B760" : "#795A14" },
+          outlinedPrimary: {
+            color: gelap ? "#D9B760" : "#795A14",
+            borderColor: gelap ? "#D9B760" : "#795A14",
+          },
+        },
+      },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: { "&.Mui-focused": { color: gelap ? "#F7FAFC" : "#102A43" } },
+        },
+      },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          notchedOutline: { borderColor: gelap ? "#B9C7D6" : "#60758A" },
         },
       },
       MuiIconButton: {
@@ -77,11 +99,12 @@ const ikonMenu = {
   [ruteSekretaris.notulen]: <DescriptionOutlinedIcon />,
   [ruteSekretaris.tindakLanjut]: <ChecklistOutlinedIcon />,
   [ruteSekretaris.dokumentasi]: <FolderOutlinedIcon />,
-  [ruteSekretaris.laporan]: <AssessmentOutlinedIcon />,
 };
 
 function judulHalaman(pathname) {
-  const item = menuNavigasiSekretaris.find((menu) => pathname === menu.path);
+  const item = menuNavigasiSekretaris.find(
+    (menu) => pathname === menu.path || pathname.startsWith(`${menu.path}/`),
+  );
   return item?.nama || "Beranda";
 }
 
@@ -225,7 +248,6 @@ export default function DashboardSekretaris() {
   });
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [menuProfil, setMenuProfil] = useState(null);
   const [meetings, setMeetings] = useState([]);
   const [sedangMemuat, setSedangMemuat] = useState(true);
   const [pesanError, setPesanError] = useState("");
@@ -284,7 +306,6 @@ export default function DashboardSekretaris() {
   };
 
   const handleLogout = async () => {
-    setMenuProfil(null);
     await logout();
     navigate(rute.login, { replace: true });
   };
@@ -340,91 +361,20 @@ export default function DashboardSekretaris() {
         )}
 
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box
-            component="header"
-            sx={{
-              height: { xs: 65, md: 72 },
-              px: { xs: 1.5, md: 2.5 },
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 2,
-              bgcolor: "background.paper",
-              borderBottom: "1px solid",
-              borderColor: "divider",
-            }}
-          >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-              <IconButton
-                onClick={handleToggleSidebar}
-                aria-label={isMobile ? "Buka menu navigasi" : "Toggle sidebar"}
-                aria-expanded={isMobile ? mobileDrawerOpen : desktopSidebarOpen}
-                sx={{ width: 44, height: 44, border: "1px solid", borderColor: "divider", color: "text.primary" }}
-              >
-                <MenuIcon />
-              </IconButton>
-              <Typography component="h1" sx={{ color: "text.primary", fontSize: { xs: 15, md: 16 }, fontWeight: 800 }}>
-                {judulHalaman(location.pathname)}
-              </Typography>
-            </Box>
-
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <IconButton
-                onClick={gantiTema}
-                aria-label={mode === "light" ? "Aktifkan mode gelap" : "Aktifkan mode terang"}
-                title={mode === "light" ? "Mode gelap" : "Mode terang"}
-                sx={{ width: 44, height: 44, border: "1px solid", borderColor: "divider", color: "text.primary" }}
-              >
-                {mode === "light" ? <DarkModeOutlinedIcon /> : <LightModeOutlinedIcon />}
-              </IconButton>
-
-              <IconButton
-                onClick={(event) => setMenuProfil(event.currentTarget)}
-                aria-label="Buka menu profil"
-                aria-haspopup="menu"
-                aria-expanded={Boolean(menuProfil)}
-                sx={{ minWidth: 44, height: 44, px: 0.5, borderRadius: 2 }}
-              >
-                <Box
-                  sx={{
-                    width: 36,
-                    height: 36,
-                    display: "grid",
-                    placeItems: "center",
-                    borderRadius: "50%",
-                    bgcolor: "primary.main",
-                    color: "primary.contrastText",
-                    fontSize: 12,
-                    fontWeight: 800,
-                  }}
-                >
-                  {inisialUser}
-                </Box>
-                <Box sx={{ display: { xs: "none", sm: "block", textAlign: "left", ml: 0.75 } }}>
-                  <Typography sx={{ color: "text.primary", fontSize: 12, fontWeight: 700, lineHeight: 1.2 }}>
-                    {namaUser}
-                  </Typography>
-                  <Typography sx={{ mt: 0.35, color: "text.secondary", fontSize: 10 }}>
-                    Sekretaris
-                  </Typography>
-                </Box>
-                <KeyboardArrowDownIcon sx={{ display: { xs: "none", sm: "block" }, color: "text.secondary", fontSize: 17 }} />
-              </IconButton>
-
-              <Menu
-                anchorEl={menuProfil}
-                open={Boolean(menuProfil)}
-                onClose={() => setMenuProfil(null)}
-                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                transformOrigin={{ vertical: "top", horizontal: "right" }}
-              >
-                <MenuItem onClick={handleLogout} sx={{ minHeight: 44, gap: 1 }}>
-                  <LogoutOutlinedIcon fontSize="small" />
-                  Keluar
-                </MenuItem>
-              </Menu>
-            </Box>
-          </Box>
+          <DashboardHeader
+            title={judulHalaman(location.pathname)}
+            mode={mode}
+            isMobile={isMobile}
+            sidebarExpanded={
+              isMobile ? mobileDrawerOpen : desktopSidebarOpen
+            }
+            onToggleSidebar={handleToggleSidebar}
+            onToggleTheme={gantiTema}
+            userInitials={inisialUser}
+            userName={namaUser}
+            userRole="Sekretaris"
+            onLogout={handleLogout}
+          />
 
           <Box
             sx={{
