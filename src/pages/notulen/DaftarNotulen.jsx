@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import SearchIcon from "@mui/icons-material/Search";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -115,14 +118,21 @@ export default function DaftarNotulen() {
 
   return (
     <Box sx={{ width: "100%", minWidth: 0, maxWidth: 1400, mx: "auto" }}>
-      <Box sx={{ mb: 2.5 }}>
+      <Box sx={{ mb: "24px" }}>
         <Typography
-          component="h2"
-          sx={{ color: "text.primary", fontSize: { xs: 22, md: 26 }, fontWeight: 800 }}
+          component="h1"
+          sx={{
+            m: 0,
+            color: "text.primary",
+            fontSize: { xs: 23, md: 28 },
+            fontWeight: 800,
+            letterSpacing: "-0.8px",
+            lineHeight: 1.2,
+          }}
         >
-          Notulen Meeting
+          Daftar notulen
         </Typography>
-        <Typography sx={{ mt: 0.75, color: "text.secondary", fontSize: 13 }}>
+        <Typography sx={{ mt: "8px", color: "text.secondary", fontSize: 13, lineHeight: 1.6 }}>
           {sekretaris
             ? "Catat hasil meeting yang sudah selesai dan tindak lanjuti keputusannya."
             : "Notulen final dari meeting yang Anda ikuti."}
@@ -131,48 +141,115 @@ export default function DaftarNotulen() {
 
       <Box
         component="section"
-        aria-label="Cari dan filter notulen"
-        sx={{
-          mb: 1.5,
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", sm: "minmax(220px, 1fr) 220px" },
-          gap: 1.25,
-        }}
-      >
-        <TextField
-          label="Cari meeting"
-          size="small"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <TextField
-          select
-          label="Status notulen"
-          size="small"
-          value={filterStatus}
-          onChange={(event) => setFilterStatus(event.target.value)}
-        >
-          <MenuItem value="all">Semua status</MenuItem>
-          {sekretaris ? (
-            <>
-              <MenuItem value="not_created">Belum Dibuat</MenuItem>
-              <MenuItem value="draft">Draft</MenuItem>
-            </>
-          ) : null}
-          <MenuItem value="finalized">Selesai</MenuItem>
-        </TextField>
-      </Box>
-
-      <Box
-        component="section"
         aria-label="Daftar notulen meeting"
         sx={{
-          borderTop: "1px solid",
+          minWidth: 0,
+          p: { xs: "16px 12px", md: "22px" },
+          border: "1px solid",
           borderColor: "divider",
+          borderRadius: "12px",
           backgroundColor: "background.paper",
+          boxShadow: "0 1px 3px rgba(30, 20, 48, 0.02)",
         }}
       >
-        {loading ? (
+        <Box
+          aria-label="Cari dan filter notulen"
+          sx={{
+            mb: "20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            flexWrap: "wrap",
+          }}
+        >
+          <TextField
+            size="small"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Cari meeting"
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                  </InputAdornment>
+                ),
+              },
+              htmlInput: { "aria-label": "Cari meeting" },
+            }}
+            sx={{
+              width: "100%",
+              maxWidth: { xs: "none", sm: 280 },
+              "& .MuiOutlinedInput-root": {
+                height: 38,
+                borderRadius: "8px",
+                backgroundColor: "background.paper",
+              },
+              "& .MuiOutlinedInput-input": {
+                py: "8px",
+                px: "12px",
+                fontSize: 12,
+                color: "text.primary",
+              },
+              "& .MuiInputAdornment-root": {
+                mr: "4px",
+              },
+            }}
+          />
+
+          <TextField
+            select
+            size="small"
+            value={filterStatus}
+            onChange={(event) => setFilterStatus(event.target.value)}
+            slotProps={{
+              select: {
+                IconComponent: KeyboardArrowDownIcon,
+                "aria-label": "Status notulen",
+              },
+            }}
+            sx={{
+              width: { xs: "100%", sm: "fit-content" },
+              "& .MuiOutlinedInput-root": {
+                height: 38,
+                minWidth: 145,
+                width: { xs: "100%", sm: "fit-content" },
+                borderRadius: "8px",
+                backgroundColor: "background.paper",
+              },
+              "& .MuiSelect-select.MuiOutlinedInput-input": {
+                py: "8px",
+                pl: "12px",
+                pr: "36px",
+                fontSize: 12,
+                fontWeight: 600,
+                color: "text.primary",
+              },
+              "& .MuiSelect-icon": {
+                right: 10,
+                color: "text.secondary",
+              },
+            }}
+          >
+            <MenuItem value="all">Semua status</MenuItem>
+            {sekretaris ? (
+              <>
+                <MenuItem value="not_created">Belum Dibuat</MenuItem>
+                <MenuItem value="draft">Draft</MenuItem>
+              </>
+            ) : null}
+            <MenuItem value="finalized">Selesai</MenuItem>
+          </TextField>
+        </Box>
+
+        <Box
+          sx={{
+            borderTop: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          {loading ? (
           <Typography role="status" sx={{ py: 4, color: "text.secondary", textAlign: "center" }}>
             Memuat daftar notulen...
           </Typography>
@@ -259,6 +336,7 @@ export default function DaftarNotulen() {
             </Typography>
           </Box>
         )}
+        </Box>
       </Box>
     </Box>
   );

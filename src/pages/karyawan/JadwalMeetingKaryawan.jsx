@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import SearchIcon from "@mui/icons-material/Search";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
 import Table from "@mui/material/Table";
@@ -11,41 +16,45 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { ambilMeetings } from "../../api/meetingApi";
 import { detailMeetingKaryawanPath } from "../../router/rute";
-import { WARNA } from "../../theme/sipemaTheme";
 import { animasiMasuk } from "../../theme/animasi";
 
 const OPSI_STATUS = [
   "Semua status",
-  "Dijadwalkan",
+  "Terjadwalkan",
   "Berlangsung",
   "Selesai",
   "Dibatalkan",
 ];
 
-function IkonCari() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="17"
-      height="17"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
-
 function BadgeStatus({ status }) {
-  const selesai = status === "Selesai";
+  const theme = useTheme();
+  const dark = theme.palette.mode === "dark";
+  const isSelesai = status === "Selesai";
+  const isBerlangsung = status === "Berlangsung";
+  const isDibatalkan = status === "Dibatalkan";
+
+  let background = "#D9B760";
+  let color = "#091827";
+  let borderColor = "#D9B760";
+
+  if (isSelesai) {
+    background = dark ? "#1B4333" : "#ecfdf5";
+    color = dark ? "#A9E4BD" : "#16a34a";
+    borderColor = dark ? "#2FA66A" : "#bbf7d0";
+  } else if (isBerlangsung) {
+    background = dark ? "#193C55" : "#091827";
+    color = dark ? "#B8DDF4" : "#ffffff";
+    borderColor = dark ? "#5E9BBE" : "#091827";
+  } else if (isDibatalkan) {
+    background = dark ? "#4B2929" : "#ffffff";
+    color = dark ? "#FFC1B8" : "#091827";
+    borderColor = dark ? "#D95757" : "#D9B760";
+  }
+
   return (
     <Box
       component="span"
@@ -53,16 +62,16 @@ function BadgeStatus({ status }) {
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        px: "12px",
+        px: "14px",
         py: "4px",
-        border: `1px solid ${selesai ? "#bbf7d0" : "#ddd3ff"}`,
         borderRadius: "20px",
-        background: selesai ? "#ecfdf5" : "#ede9fe",
-        color: selesai ? "#16a34a" : WARNA.ungu,
-        fontSize: 11,
+        fontSize: "11px",
         fontWeight: 650,
         lineHeight: 1.2,
         whiteSpace: "nowrap",
+        background,
+        color,
+        border: `1px solid ${borderColor}`,
       }}
     >
       {status}
@@ -72,6 +81,8 @@ function BadgeStatus({ status }) {
 
 export default function JadwalMeetingKaryawan() {
   const navigate = useNavigate();
+  const theme = useTheme();
+  const dark = theme.palette.mode === "dark";
   const { mounted = true } = useOutletContext() || {};
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +93,7 @@ export default function JadwalMeetingKaryawan() {
   useEffect(() => {
     const controller = new AbortController();
     const statusApi = {
-      Dijadwalkan: "terjadwal",
+      Terjadwalkan: "terjadwal",
       Berlangsung: "berlangsung",
       Selesai: "selesai",
       Dibatalkan: "dibatalkan",
@@ -115,32 +126,45 @@ export default function JadwalMeetingKaryawan() {
     };
   }, [cari, statusFilter]);
 
-  const daftarTersaring = meetings;
-
   return (
     <>
       <Box
         component="header"
         sx={{
           mb: "24px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "20px",
+          flexWrap: "wrap",
           ...(mounted ? animasiMasuk("0ms") : {}),
         }}
       >
-        <Typography
-          component="h1"
-          sx={{
-            m: 0,
-            color: WARNA.teksGelap,
-            fontSize: { xs: "23px", md: "28px" },
-            fontWeight: 800,
-            letterSpacing: "-0.8px",
-          }}
-        >
-          Jadwal meeting
-        </Typography>
-        <Typography sx={{ mt: "8px", color: WARNA.teksRedup, fontSize: 13 }}>
-          Jadwal meeting yang Anda ikuti.
-        </Typography>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            component="h1"
+            sx={{
+              m: 0,
+              color: "text.primary",
+              fontSize: { xs: 23, md: 28 },
+              fontWeight: 800,
+              letterSpacing: "-0.8px",
+              lineHeight: 1.2,
+            }}
+          >
+            Daftar meeting
+          </Typography>
+          <Typography
+            sx={{
+              mt: "8px",
+              color: "text.secondary",
+              fontSize: 13,
+              lineHeight: 1.6,
+            }}
+          >
+            Pantau jadwal dan lihat detail meeting yang Anda ikuti.
+          </Typography>
+        </Box>
       </Box>
 
       <Box
@@ -148,187 +172,374 @@ export default function JadwalMeetingKaryawan() {
         aria-label="Daftar jadwal meeting"
         sx={{
           minWidth: 0,
-          p: { xs: "16px 12px", md: "16px" },
-          border: `1px solid ${WARNA.garis}`,
-          borderRadius: "3px",
-          backgroundColor: "#fff",
+          p: { xs: "16px 12px", md: "22px" },
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: "12px",
+          backgroundColor: "background.paper",
+          boxShadow: "0 1px 3px rgba(9, 24, 39, 0.04)",
           ...(mounted ? animasiMasuk("80ms") : {}),
         }}
       >
         <Box
           sx={{
-            mb: "8px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 1.5,
+            gap: "12px",
             flexWrap: "wrap",
+            mb: "20px",
           }}
         >
           <TextField
+            size="small"
             value={cari}
             onChange={(event) => setCari(event.target.value)}
-            placeholder="Cari judul atau kode meeting"
-            aria-label="Cari judul atau kode meeting"
-            size="small"
-            sx={{
-              width: { xs: "100%", sm: 280 },
-              "& .MuiOutlinedInput-root": {
-                height: 38,
-                borderRadius: "3px",
-                backgroundColor: "#fff",
-              },
-              "& .MuiOutlinedInput-input": { py: 1, fontSize: 12 },
-            }}
+            placeholder="cari meeting"
             slotProps={{
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
-                    <Box sx={{ display: "flex", color: WARNA.teksRedup }}>
-                      <IkonCari />
-                    </Box>
+                    <SearchIcon sx={{ fontSize: 18, color: "text.secondary" }} />
                   </InputAdornment>
                 ),
               },
+              htmlInput: { "aria-label": "Cari meeting" },
             }}
-          />
-          <TextField
-            select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            aria-label="Filter status"
-            size="small"
             sx={{
-              width: { xs: "100%", sm: 140 },
+              width: "100%",
+              maxWidth: { xs: "none", sm: 280 },
               "& .MuiOutlinedInput-root": {
                 height: 38,
-                borderRadius: "3px",
-                backgroundColor: "#fff",
+                borderRadius: "8px",
+                backgroundColor: "background.paper",
               },
-              "& .MuiSelect-select": { py: 1, fontSize: 12 },
+              "& .MuiOutlinedInput-input": {
+                py: "8px",
+                px: "12px",
+                fontSize: 12,
+                color: "text.primary",
+              },
+              "& .MuiInputAdornment-root": {
+                mr: "4px",
+              },
+            }}
+          />
+
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              flexWrap: "wrap",
             }}
           >
-            {OPSI_STATUS.map((status) => (
-              <MenuItem key={status} value={status} sx={{ fontSize: 12 }}>
-                {status}
-              </MenuItem>
-            ))}
-          </TextField>
+            <TextField
+              select
+              size="small"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              slotProps={{
+                select: {
+                  IconComponent: KeyboardArrowDownIcon,
+                  "aria-label": "Filter status meeting",
+                },
+              }}
+              sx={{
+                width: "fit-content",
+                "& .MuiOutlinedInput-root": {
+                  height: 38,
+                  minWidth: 140,
+                  width: "fit-content",
+                  borderRadius: "8px",
+                  backgroundColor: "background.paper",
+                },
+                "& .MuiSelect-select.MuiOutlinedInput-input": {
+                  py: "8px",
+                  pl: "12px",
+                  pr: "36px",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: "text.primary",
+                },
+                "& .MuiSelect-icon": {
+                  right: 10,
+                  color: "text.secondary",
+                },
+              }}
+            >
+              {OPSI_STATUS.map((status) => (
+                <MenuItem key={status} value={status}>
+                  {status}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            <Chip
+              label={`${meetings.length} meeting`}
+              variant="outlined"
+              sx={{
+                height: 38,
+                boxSizing: "border-box",
+                px: "4px",
+                borderColor: "divider",
+                borderRadius: "8px",
+                bgcolor: "action.hover",
+                color: "text.secondary",
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            />
+          </Box>
         </Box>
 
-        <TableContainer sx={{ overflowX: "auto" }}>
-          <Table
-            aria-label="Jadwal meeting karyawan"
+        {error ? (
+          <Typography
+            role="alert"
+            sx={{ py: 4, color: "error.main", textAlign: "center", fontSize: 13 }}
+          >
+            {error}
+          </Typography>
+        ) : loading ? (
+          <Typography
+            role="status"
+            sx={{ py: 4, color: "text.secondary", textAlign: "center", fontSize: 13 }}
+          >
+            Memuat data meeting...
+          </Typography>
+        ) : meetings.length === 0 ? (
+          <Box
             sx={{
-              minWidth: 700,
-              "& thead th": {
-                px: "12px",
-                py: "10px",
-                borderBottom: `1px solid ${WARNA.garis}`,
-                color: WARNA.teksRedupLembut,
-                fontSize: 10,
-                fontWeight: 750,
-                textAlign: "left",
-                whiteSpace: "nowrap",
-              },
-              "& tbody td": {
-                px: "12px",
-                py: "10px",
-                borderBottom: `1px solid ${WARNA.garisBaris}`,
-                color: WARNA.teks,
-                fontSize: 11,
-              },
-              "& tbody tr:last-child td": { borderBottom: "none" },
+              py: "48px",
+              px: "20px",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              textAlign: "center",
             }}
           >
-            <TableHead>
-              <TableRow>
-                <TableCell>Meeting</TableCell>
-                <TableCell>Waktu</TableCell>
-                <TableCell>Lokasi</TableCell>
-                <TableCell>Peserta</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell align="right">Aksi</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {error && (
+            <Box
+              sx={{
+                width: 56,
+                height: 56,
+                mb: "16px",
+                display: "grid",
+                placeItems: "center",
+                borderRadius: "18px",
+                bgcolor: "primary.main",
+                color: "primary.contrastText",
+              }}
+            >
+              <CalendarMonthOutlinedIcon />
+            </Box>
+            <Typography
+              sx={{
+                color: "text.primary",
+                fontSize: 16,
+                fontWeight: 700,
+                mb: "6px",
+              }}
+            >
+              Meeting tidak ditemukan
+            </Typography>
+            <Typography
+              sx={{
+                maxWidth: 400,
+                color: "text.secondary",
+                fontSize: 12,
+                lineHeight: 1.6,
+                mb: "16px",
+              }}
+            >
+              {cari || statusFilter !== "Semua status"
+                ? "Tidak ada jadwal meeting yang cocok dengan pencarian atau filter."
+                : "Belum ada meeting yang melibatkan Anda."}
+            </Typography>
+            {(cari || statusFilter !== "Semua status") && (
+              <Button
+                variant="outlined"
+                onClick={() => {
+                  setCari("");
+                  setStatusFilter("Semua status");
+                }}
+                sx={{
+                  minHeight: 40,
+                  px: 2,
+                  borderColor: "divider",
+                  borderRadius: "9px",
+                  color: "text.primary",
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                Reset pencarian
+              </Button>
+            )}
+          </Box>
+        ) : (
+          <TableContainer>
+            <Table
+              aria-label="Tabel daftar meeting karyawan"
+              sx={{
+                width: "100%",
+                minWidth: 820,
+                tableLayout: "fixed",
+                borderCollapse: "collapse",
+                "& thead th": {
+                  px: "12px",
+                  pt: 0,
+                  pb: "12px",
+                  borderBottom: "1px solid",
+                  borderColor: "divider",
+                  color: "text.secondary",
+                  fontSize: 10,
+                  fontWeight: 750,
+                  letterSpacing: "1.1px",
+                  textTransform: "uppercase",
+                  textAlign: "left",
+                  whiteSpace: "nowrap",
+                },
+                "& thead th:last-child": { textAlign: "center" },
+                "& tbody td": {
+                  px: "12px",
+                  py: "14px",
+                  borderBottom: "1px solid",
+                  borderColor: "divider",
+                  color: "text.primary",
+                  fontSize: 12,
+                  verticalAlign: "middle",
+                },
+                "& tbody tr": { transition: "background-color 140ms ease" },
+                "& tbody tr:hover": { backgroundColor: "action.hover" },
+                "& tbody tr:last-child td": { borderBottom: "none" },
+              }}
+            >
+              <TableHead>
                 <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 4, color: WARNA.bahaya }}>
-                    {error}
-                  </TableCell>
+                  <TableCell sx={{ width: "28%" }}>Meeting</TableCell>
+                  <TableCell sx={{ width: "17%" }}>Waktu</TableCell>
+                  <TableCell sx={{ width: "19%" }}>Lokasi</TableCell>
+                  <TableCell sx={{ width: "9%" }}>Peserta</TableCell>
+                  <TableCell sx={{ width: "15%" }}>Status</TableCell>
+                  <TableCell sx={{ width: "12%" }}>Aksi</TableCell>
                 </TableRow>
-              )}
-              {loading && (
-                <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
-                    Memuat jadwal meeting...
-                  </TableCell>
-                </TableRow>
-              )}
-              {daftarTersaring.map((meeting) => (
-                <TableRow key={meeting.id} hover>
-                  <TableCell>
-                    <Typography sx={{ color: WARNA.teks, fontSize: 11, fontWeight: 700 }}>
-                      {meeting.judul}
-                    </Typography>
-                    <Typography sx={{ color: WARNA.teksRedup, fontSize: 10 }}>
-                      {meeting.kode}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography sx={{ color: WARNA.teks, fontSize: 11 }}>
-                      {meeting.tanggalLengkap}
-                    </Typography>
-                    <Typography sx={{ color: WARNA.teksRedup, fontSize: 10 }}>
-                      {meeting.waktu}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>{meeting.lokasi}</TableCell>
-                  <TableCell>{meeting.daftarPeserta.length}</TableCell>
-                  <TableCell>
-                    <BadgeStatus status={meeting.status} />
-                  </TableCell>
-                  <TableCell align="right">
-                    <Button
-                      variant="outlined"
-                      onClick={() =>
-                        navigate(detailMeetingKaryawanPath(meeting.id))
-                      }
-                      sx={{
-                        minWidth: 0,
-                        px: "11px",
-                        py: "5px",
-                        borderColor: WARNA.garis,
-                        borderRadius: "3px",
-                        color: WARNA.teks,
-                        fontSize: 10,
-                        fontWeight: 650,
-                        "&:hover": {
-                          borderColor: WARNA.teksRedup,
-                          backgroundColor: "#faf9fc",
-                        },
-                      }}
-                    >
-                      Detail
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {!loading && !error && daftarTersaring.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
-                    <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
-                      {cari || statusFilter !== "Semua status"
-                        ? "Tidak ada meeting yang cocok dengan pencarian atau filter."
-                        : "Belum ada meeting yang melibatkan Anda."}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {meetings.map((meeting) => (
+                  <TableRow key={meeting.id}>
+                    <TableCell>
+                      <Typography
+                        component="div"
+                        sx={{
+                          color: "text.primary",
+                          fontSize: 13,
+                          fontWeight: 700,
+                          lineHeight: 1.4,
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {meeting.judul}
+                      </Typography>
+                      <Typography
+                        component="div"
+                        sx={{
+                          color: "text.secondary",
+                          fontSize: 11,
+                          fontWeight: 500,
+                          mt: "2px",
+                        }}
+                      >
+                        {meeting.kode}
+                      </Typography>
+                    </TableCell>
+
+                    <TableCell>
+                      <Typography
+                        component="div"
+                        sx={{
+                          color: "text.primary",
+                          fontSize: 12,
+                          fontWeight: 600,
+                          lineHeight: 1.3,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {meeting.tanggalLengkap}
+                      </Typography>
+                      <Typography
+                        component="div"
+                        sx={{
+                          color: "text.secondary",
+                          fontSize: 11,
+                          mt: "2px",
+                        }}
+                      >
+                        {meeting.waktu}
+                      </Typography>
+                    </TableCell>
+
+                    <TableCell>
+                      <Typography
+                        sx={{
+                          fontSize: 12,
+                          color: "text.primary",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {meeting.lokasi}
+                      </Typography>
+                    </TableCell>
+
+                    <TableCell>
+                      <Typography sx={{ fontSize: 12, color: "text.primary" }}>
+                        {meeting.peserta ?? meeting.daftarPeserta.length}
+                      </Typography>
+                    </TableCell>
+
+                    <TableCell>
+                      <BadgeStatus
+                        status={
+                          meeting.statusApi === "terjadwal"
+                            ? "Terjadwalkan"
+                            : meeting.status
+                        }
+                      />
+                    </TableCell>
+
+                    <TableCell sx={{ textAlign: "center" }}>
+                      <Button
+                        variant="outlined"
+                        startIcon={<VisibilityOutlinedIcon fontSize="small" />}
+                        onClick={() =>
+                          navigate(detailMeetingKaryawanPath(meeting.id))
+                        }
+                        sx={{
+                          flexShrink: 0,
+                          px: "12px",
+                          py: "6px",
+                          minHeight: 40,
+                          borderRadius: "8px",
+                          fontSize: 11,
+                          fontWeight: 600,
+                          bgcolor: dark ? "primary.main" : "#091827",
+                          borderColor: dark ? "primary.main" : "#091827",
+                          color: dark ? "primary.contrastText" : "#ffffff",
+                          "& .MuiButton-startIcon": { mr: 0.75 },
+                          "&:hover": {
+                            bgcolor: dark ? "primary.main" : "#102940",
+                            borderColor: dark ? "primary.main" : "#102940",
+                          },
+                        }}
+                      >
+                        Detail
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
       </Box>
     </>
   );
