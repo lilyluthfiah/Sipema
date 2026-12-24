@@ -91,6 +91,13 @@ Setelah migrasi meeting diterapkan, terapkan `database/follow-ups.sql`.
 Tabel tindak lanjut mereferensikan meeting dan pengguna, dengan status
 `belum_dimulai`, `proses`, atau `selesai`.
 
+Kemudian terapkan `database/meeting-lifecycle.sql` satu kali sebagai akun
+MySQL 8 dengan hak `EVENT` dan `SYSTEM_VARIABLES_ADMIN`. Migrasi ini menambahkan
+metadata pembatalan dan mengaktifkan event database yang memperbarui status
+setiap menit berdasarkan waktu Asia/Jakarta (UTC+7). Status `dibatalkan`
+dikecualikan dari pembaruan otomatis, dan event tetap berjalan saat website
+tidak dibuka.
+
 Untuk fitur Notulen Meeting, terapkan `database/meeting-minutes.sql` satu kali
 setelah tabel meeting dan tindak lanjut tersedia. Migrasi ini menambahkan
 `meeting_minutes`, `meeting_minute_decisions`, `follow_up_evidence`, serta
@@ -118,6 +125,7 @@ path `/api` ke backend lokal di port 3000.
 | `POST` | `/api/meetings` | Admin, Sekretaris |
 | `GET` | `/api/meetings/:id` | Admin/Sekretaris; Karyawan peserta meeting |
 | `PUT` | `/api/meetings/:id` | Admin, Sekretaris |
+| `POST` | `/api/meetings/:id/cancel` | Sekretaris |
 | `DELETE` | `/api/meetings/:id` | Admin |
 | `GET` | `/api/meetings/:id/participants` | Role yang berhak melihat meeting |
 | `GET` | `/api/employees` | Admin, Sekretaris; hanya karyawan aktif |
@@ -156,13 +164,13 @@ pengguna langsung dari database.
 Koneksi database dibuka lewat connection pool di `lib/db.ts`. Jangan
 menambahkan kredensial ke source control.
 
-## Pengujian fitur Notulen
+## Pengujian backend
 
 Jalankan dari folder `server`:
 
 ```bash
 npm run typecheck
-node --test scripts/tests/follow-up-evidence.test.mjs
+node --test scripts/tests/follow-up-evidence.test.mjs scripts/tests/meeting-cancellation.test.mjs
 ```
 
 Jalankan backend dengan `npm run dev` dan frontend Vite dari root repository

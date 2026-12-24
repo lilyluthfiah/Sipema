@@ -13,7 +13,7 @@ import { WARNA } from "../../theme/sipemaTheme";
 import { ambilMeeting } from "../../api/meetingApi";
 import { ruteSekretaris } from "../../router/rute";
 
-const NAMA_TAB = ["Info", "Peserta", "Catatan", "Tindak lanjut", "Dokumentasi"];
+const NAMA_TAB = ["Info", "Peserta"];
 
 function inisial(nama) {
   return nama
@@ -24,6 +24,17 @@ function inisial(nama) {
     .toUpperCase();
 }
 
+function formatWaktuPembatalan(value) {
+  if (!value) return "—";
+  const tanggal = new Date(value);
+  if (Number.isNaN(tanggal.getTime())) return value;
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(tanggal);
+}
+
 function DetailInfo({ label, children }) {
   return (
     <Box>
@@ -31,7 +42,7 @@ function DetailInfo({ label, children }) {
         {label}
       </Typography>
       <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600 }}>
-        {children || "—"}
+        {children || "-"}
       </Typography>
     </Box>
   );
@@ -112,16 +123,18 @@ function DetailMeetingSekretarisView() {
             {meeting.kode} · {meeting.tanggalLengkap} · {meeting.lokasi}
           </Typography>
         </Box>
-        <Box sx={{ display: "flex", gap: 1 }}>
-          <Button
-            variant="outlined"
-            onClick={() =>
-              navigate(`${ruteSekretaris.meeting}/${meeting.id}/ubah`)
-            }
-          >
-            Ubah meeting
-          </Button>
-        </Box>
+        {meeting.statusApi === "terjadwal" && (
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <Button
+              variant="outlined"
+              onClick={() =>
+                navigate(`${ruteSekretaris.meeting}/${meeting.id}/ubah`)
+              }
+            >
+              Ubah meeting
+            </Button>
+          </Box>
+        )}
       </Box>
 
       <Card
@@ -191,19 +204,28 @@ function DetailMeetingSekretarisView() {
                 <DetailInfo label="Status meeting">
                   <Chip
                     size="small"
-                    label={meeting.status}
+                    label={
+                      meeting.statusApi === "terjadwal"
+                        ? "Terjadwalkan"
+                        : meeting.status
+                    }
                     color={meeting.status === "Selesai" ? "success" : "primary"}
                     variant="outlined"
                   />
                 </DetailInfo>
-              </Box>
-              <Box>
-                <Typography sx={{ mb: 0.5, color: WARNA.teksRedup, fontSize: 11 }}>
-                  Catatan
-                </Typography>
-                <Typography sx={{ color: WARNA.teks, fontSize: 13, whiteSpace: "pre-wrap" }}>
-                  {meeting.catatan || "Belum ada catatan meeting."}
-                </Typography>
+                {meeting.statusApi === "dibatalkan" && (
+                  <>
+                    <DetailInfo label="Alasan pembatalan">
+                      {meeting.cancellationReason}
+                    </DetailInfo>
+                    <DetailInfo label="Waktu pembatalan">
+                      {formatWaktuPembatalan(meeting.cancelledAt)}
+                    </DetailInfo>
+                    <DetailInfo label="Dibatalkan oleh">
+                      {meeting.cancelledBy?.name}
+                    </DetailInfo>
+                  </>
+                )}
               </Box>
               <Box>
                 <Typography
@@ -253,8 +275,8 @@ function DetailMeetingSekretarisView() {
                       sx={{
                         width: 32,
                         height: 32,
-                        bgcolor: WARNA.lavendel,
-                        color: WARNA.ungu,
+                        bgcolor: WARNA.emas,
+                        color: WARNA.navy,
                         fontSize: 10,
                         fontWeight: 700,
                       }}
@@ -275,92 +297,6 @@ function DetailMeetingSekretarisView() {
             </Box>
           )}
 
-          {tabAktif === 2 && (
-            <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
-              Data notulen belum tersedia.
-            </Typography>
-          )}
-
-          {tabAktif === 3 && (
-            <Box sx={{ display: "grid", gap: 1 }}>
-              {meeting.tindakLanjut.map((item) => (
-                <Box
-                  key={item.id}
-                  sx={{
-                    display: "grid",
-                    gridTemplateColumns: {
-                      xs: "1fr",
-                      sm: "minmax(0, 2fr) minmax(130px, 1fr) minmax(120px, 1fr) auto",
-                    },
-                    alignItems: "center",
-                    gap: 1.5,
-                    p: 1.5,
-                    border: `1px solid ${WARNA.garis}`,
-                    borderRadius: 1,
-                  }}
-                >
-                  <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
-                    {item.deskripsi}
-                  </Typography>
-                  <DetailInfo label="PIC">{item.pic}</DetailInfo>
-                  <DetailInfo label="Deadline">{item.deadline}</DetailInfo>
-                  <Chip
-                    size="small"
-                    label={item.status}
-                    color={item.status === "Selesai" ? "success" : "default"}
-                    variant="outlined"
-                  />
-                </Box>
-              ))}
-              {!meeting.tindakLanjut.length && (
-                <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
-                  Belum ada tindak lanjut untuk meeting ini.
-                </Typography>
-              )}
-            </Box>
-          )}
-
-          {tabAktif === 4 && (
-            <Box>
-              <Box sx={{ display: "grid", gap: 0.75 }}>
-                {meeting.dokumentasi.map((file) => (
-                  <Box
-                    key={file.id}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1,
-                      p: 1.25,
-                      border: `1px solid ${WARNA.garis}`,
-                      borderRadius: 1,
-                    }}
-                  >
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography
-                        sx={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          fontSize: 12,
-                          fontWeight: 600,
-                        }}
-                      >
-                        {file.nama}
-                      </Typography>
-                      <Typography sx={{ color: WARNA.teksRedup, fontSize: 10 }}>
-                        {file.ukuran}
-                      </Typography>
-                    </Box>
-                  </Box>
-                ))}
-                {!meeting.dokumentasi.length && (
-                  <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
-                    Belum ada dokumentasi meeting.
-                  </Typography>
-                )}
-              </Box>
-            </Box>
-          )}
         </Box>
       </Card>
 

@@ -610,7 +610,7 @@ function FormMeetingSekretarisView() {
             onClick={simpanPilihanPeserta}
             sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
           >
-            Simpan Peserta
+            Simpan Pilihan
           </Button>
         </DialogActions>
       </Dialog>

@@ -4,6 +4,7 @@ import {
   deleteMeeting,
   getMeetingById,
   MeetingInputError,
+  MeetingStateError,
   parseMeetingId,
   parseMeetingInput,
   updateMeeting,
@@ -84,7 +85,7 @@ export async function PUT(request: Request, context: RouteContext) {
       );
     }
     const input = parseMeetingInput(body);
-    if (!(await updateMeeting(id, input))) {
+    if (!(await updateMeeting(id, input, user.role === "Sekretaris"))) {
       return NextResponse.json(
         { success: false, message: "Meeting tidak ditemukan." },
         { status: 404 },
@@ -101,6 +102,12 @@ export async function PUT(request: Request, context: RouteContext) {
       return NextResponse.json(
         { success: false, message: error.message },
         { status: 400 },
+      );
+    }
+    if (error instanceof MeetingStateError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: 409 },
       );
     }
     console.error("PUT /api/meetings/[id] error:", error);
