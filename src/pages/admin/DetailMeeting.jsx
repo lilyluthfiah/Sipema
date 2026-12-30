@@ -1,10 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
-import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
-import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
@@ -14,25 +11,21 @@ import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
-import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { ambilMeeting } from "../../api/meetingApi";
-import { ambilTindakLanjut } from "../../api/followUpApi";
 import { rute } from "../../router/rute";
 
 const STATUS_STYLE = {
   light: {
-    terjadwal: { backgroundColor: "#F5EBCB", color: "#6C561D" },
-    berlangsung: { backgroundColor: "#E1EBF7", color: "#35577C" },
+    terjadwal: { backgroundColor: "#EAF2F8", color: "#214E78" },
+    berlangsung: { backgroundColor: "#FFF3CE", color: "#70510B" },
     selesai: { backgroundColor: "#E2F1E8", color: "#2D684C" },
-    dibatalkan: { backgroundColor: "#F5E2DF", color: "#8A4038" },
   },
   dark: {
-    terjadwal: { backgroundColor: "#4A3B1A", color: "#F5D98D" },
-    berlangsung: { backgroundColor: "#193C55", color: "#B8DDF4" },
+    terjadwal: { backgroundColor: "#193C55", color: "#B8DDF4" },
+    berlangsung: { backgroundColor: "#4A3B1A", color: "#F5D98D" },
     selesai: { backgroundColor: "#1B4333", color: "#A9E4BD" },
-    dibatalkan: { backgroundColor: "#4B2929", color: "#FFC1B8" },
   },
 };
 
@@ -56,8 +49,6 @@ function useDetailColors() {
     paleGold: dark ? "#253B4F" : "#F5ECCF",
     icon: dark ? "#E3C66F" : "#79622C",
     accentText: dark ? "#E6CB81" : "#8A6721",
-    progressTrack: dark ? "#29465F" : "#E5E9EE",
-    error: palette.error.main,
   };
 }
 
@@ -149,23 +140,6 @@ function KartuBagian({ children, sx = {} }) {
 
 function ProgressMeeting({ status }) {
   const colors = useDetailColors();
-  if (status === "dibatalkan") {
-    return (
-      <Box sx={{ pt: 1.5, borderTop: "1px solid rgba(255,255,255,0.14)" }}>
-        <Chip
-          size="small"
-          label="Meeting dibatalkan"
-          sx={{
-            minHeight: 28,
-            backgroundColor: STATUS_STYLE[colors.dark ? "dark" : "light"].dibatalkan.backgroundColor,
-            color: STATUS_STYLE[colors.dark ? "dark" : "light"].dibatalkan.color,
-            fontWeight: 700,
-          }}
-        />
-      </Box>
-    );
-  }
-
   const activeStep = Math.max(
     0,
     STATUS_STEPS.findIndex((step) => step.value === status),
@@ -287,9 +261,6 @@ function DetailMeetingContent({ id }) {
   const [meeting, setMeeting] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [followUps, setFollowUps] = useState([]);
-  const [loadingFollowUps, setLoadingFollowUps] = useState(true);
-  const [followUpError, setFollowUpError] = useState("");
   const [showAllParticipants, setShowAllParticipants] = useState(false);
 
   useEffect(() => {
@@ -313,40 +284,10 @@ function DetailMeetingContent({ id }) {
     return () => controller.abort();
   }, [id]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    ambilTindakLanjut({ signal: controller.signal })
-      .then((items) => {
-        if (!controller.signal.aborted) {
-          setFollowUps(items.filter((item) => item.meetingId === Number(id)));
-        }
-      })
-      .catch((requestError) => {
-        if (!controller.signal.aborted) {
-          setFollowUpError(
-            requestError instanceof Error
-              ? requestError.message
-              : "Progress tindak lanjut tidak dapat dimuat.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingFollowUps(false);
-      });
-    return () => controller.abort();
-  }, [id]);
-
   const participants = meeting?.participants ?? [];
   const visibleParticipants = showAllParticipants
     ? participants
     : participants.slice(0, 5);
-  const completedFollowUps = useMemo(
-    () => followUps.filter((item) => item.statusApi === "selesai").length,
-    [followUps],
-  );
-  const followUpProgress = followUps.length
-    ? (completedFollowUps / followUps.length) * 100
-    : 0;
 
   if (loading) {
     return (
@@ -519,7 +460,7 @@ function DetailMeetingContent({ id }) {
         <Box sx={{ display: "grid", gap: 1.5, minWidth: 0 }}>
           <KartuBagian>
             <JudulBagian icon={<CalendarMonthOutlinedIcon fontSize="small" />}>
-              Agenda dan catatan
+              Agenda
             </JudulBagian>
             {meeting.agenda.length ? (
               <Box component="ol" sx={{ m: 0, p: 0, listStyle: "none" }}>
@@ -557,80 +498,6 @@ function DetailMeetingContent({ id }) {
                 Agenda belum tersedia.
               </Typography>
             )}
-            <Box sx={{ mt: 1.75 }}>
-              <Typography sx={{ mb: 0.5, color: colors.secondary, fontSize: 10 }}>
-                Catatan
-              </Typography>
-              <Typography sx={{ color: colors.ink, fontSize: 12, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
-                {meeting.catatan || "Belum ada catatan meeting."}
-              </Typography>
-            </Box>
-          </KartuBagian>
-
-          <KartuBagian>
-            <JudulBagian icon={<DescriptionOutlinedIcon fontSize="small" />}>
-              Notulen
-            </JudulBagian>
-            <Typography sx={{ color: colors.secondary, fontSize: 12, lineHeight: 1.6 }}>
-              Notulen belum tersedia. Database dan API yang ada hanya menyediakan
-              catatan meeting.
-            </Typography>
-          </KartuBagian>
-
-          <KartuBagian>
-            <JudulBagian
-              icon={<ChecklistOutlinedIcon fontSize="small" />}
-              action={
-                followUps.length > 0 && (
-                  <Typography sx={{ color: colors.secondary, fontSize: 10, whiteSpace: "nowrap" }}>
-                    {completedFollowUps} dari {followUps.length} selesai
-                  </Typography>
-                )
-              }
-            >
-              Tindak lanjut
-            </JudulBagian>
-            {loadingFollowUps ? (
-              <Typography role="status" sx={{ color: colors.secondary, fontSize: 11 }}>
-                Memuat progress tindak lanjut...
-              </Typography>
-            ) : followUpError ? (
-              <Typography role="alert" sx={{ color: colors.error, fontSize: 11 }}>
-                {followUpError}
-              </Typography>
-            ) : followUps.length ? (
-              <LinearProgress
-                variant="determinate"
-                value={followUpProgress}
-                aria-label={`${completedFollowUps} dari ${followUps.length} tindak lanjut selesai`}
-                sx={{
-                  height: 8,
-                  borderRadius: 5,
-                  backgroundColor: colors.progressTrack,
-                  "& .MuiLinearProgress-bar": {
-                    borderRadius: 5,
-                    backgroundColor: colors.gold,
-                  },
-                }}
-              />
-            ) : (
-              <Typography sx={{ color: colors.secondary, fontSize: 11 }}>
-                Belum ada tindak lanjut untuk meeting ini.
-              </Typography>
-            )}
-            <Button
-              onClick={() => navigate(rute.tindakLanjut)}
-              sx={{
-                mt: 1,
-                minHeight: 44,
-                px: 0,
-                color: colors.accentText,
-                fontSize: 11,
-                fontWeight: 700,
-              }}
-            >
-              Lihat rincian di menu Tindak lanjut
-            </Button>
           </KartuBagian>
         </Box>
 
@@ -745,15 +612,6 @@ function DetailMeetingContent({ id }) {
             )}
           </KartuBagian>
 
-          <KartuBagian>
-            <JudulBagian icon={<FolderOutlinedIcon fontSize="small" />}>
-              Dokumentasi
-            </JudulBagian>
-            <Typography sx={{ color: colors.secondary, fontSize: 11, lineHeight: 1.6 }}>
-              Dokumentasi meeting belum didukung oleh database dan API yang tersedia.
-              Tidak ada berkas unduhan untuk meeting ini.
-            </Typography>
-          </KartuBagian>
         </Box>
       </Box>
     </Box>

@@ -2,7 +2,6 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { useNavigate, useLocation } from "react-router-dom";
-import { WARNA } from "../../theme/sipemaTheme";
 import { menuNavigasi, menuNavigasiSekretaris, rute } from "../../router/rute";
 
 /* ========================================
@@ -30,9 +29,10 @@ export default function HalamanPlaceholder({ judul, kembaliPath = rute.beranda }
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        border: `1px solid ${WARNA.garis}`,
+        border: "1px solid",
+        borderColor: "divider",
         borderRadius: "17px",
-        background: "#fff",
+        backgroundColor: "background.paper",
         textAlign: "center",
       }}
     >
@@ -44,22 +44,23 @@ export default function HalamanPlaceholder({ judul, kembaliPath = rute.beranda }
           display: "grid",
           placeItems: "center",
           borderRadius: "20px",
-          background: `linear-gradient(135deg, ${WARNA.unguLight}, ${WARNA.ungu})`,
-          boxShadow: "0 8px 20px #6d28d926",
-          color: "#fff",
+          background: (theme) =>
+            `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.main})`,
+          boxShadow: "0 8px 20px rgba(9, 24, 39, 0.16)",
+          color: "primary.contrastText",
           fontSize: "31px",
           fontWeight: 800,
         }}
       >
         {namaHalaman.charAt(0)}
       </Box>
-      <Typography sx={{ m: "0 0 11px", color: "#8c6bc3", fontSize: "10px", fontWeight: 750, letterSpacing: "1.5px" }}>
+      <Typography sx={{ m: "0 0 11px", color: "text.secondary", fontSize: "10px", fontWeight: 750, letterSpacing: "1.5px" }}>
         SIPEMA WORKSPACE
       </Typography>
-      <Typography component="h1" sx={{ m: 0, color: "#302040", fontSize: "25px", fontWeight: 800 }}>
+      <Typography component="h1" sx={{ m: 0, color: "text.primary", fontSize: "25px", fontWeight: 800 }}>
         {namaHalaman}
       </Typography>
-      <Typography sx={{ maxWidth: 440, mt: "12px", mb: "22px", color: "#90869e", fontSize: "12px", lineHeight: 1.8 }}>
+      <Typography sx={{ maxWidth: 440, mt: "12px", mb: "22px", color: "text.secondary", fontSize: "12px", lineHeight: 1.8 }}>
         Halaman {namaHalaman.toLowerCase()} sedang dikembangkan.
       </Typography>
       <Button
@@ -69,10 +70,10 @@ export default function HalamanPlaceholder({ judul, kembaliPath = rute.beranda }
           py: "12px",
           minHeight: 0,
           borderRadius: "9px",
-          background: WARNA.ungu,
-          color: "#fff",
+          background: "primary.main",
+          color: "primary.contrastText",
           fontSize: "12px",
-          "&:hover": { background: WARNA.unguHover },
+          "&:hover": { background: "primary.dark" },
         }}
       >
         ← Kembali ke Beranda

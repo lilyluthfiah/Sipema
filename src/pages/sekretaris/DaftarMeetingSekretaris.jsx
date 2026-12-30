@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -9,6 +9,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
 import Table from "@mui/material/Table";
@@ -18,16 +19,17 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import { useNavigate, useOutletContext, useLocation } from "react-router-dom";
-import { WARNA } from "../../theme/sipemaTheme";
 import { animasiMasuk } from "../../theme/animasi";
 import {
   detailMeetingSekretarisPath,
   ruteSekretaris,
   ubahMeetingSekretarisPath,
 } from "../../router/rute";
-import { ambilMeetings, batalkanMeeting } from "../../api/meetingApi";
+import { ambilMeetings, hapusMeeting } from "../../api/meetingApi";
 import Snackbar from "@mui/material/Snackbar";
 
 /* ========================================
@@ -61,7 +63,7 @@ function IkonPanah({ className }) {
       width="16"
       height="16"
       fill="none"
-      stroke={WARNA.ungu}
+      stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -118,11 +120,35 @@ function IkonKalender() {
 
 const OPSI_STATUS = [
   "Semua status",
-  "Terjadwalkan",
+  "Dijadwalkan",
   "Berlangsung",
   "Selesai",
-  "Dibatalkan",
 ];
+const DOKUMENTASI_MEETING_KEY = "sipema_dokumentasi_meeting";
+
+function bacaIdMeetingDenganDokumentasi() {
+  try {
+    const raw = window.localStorage.getItem(DOKUMENTASI_MEETING_KEY);
+    if (!raw) return { ids: new Set(), error: "" };
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("Data dokumentasi tidak valid.");
+    }
+    return {
+      ids: new Set(
+        Object.entries(data)
+          .filter(([, files]) => Array.isArray(files) && files.length > 0)
+          .map(([id]) => Number(id)),
+      ),
+      error: "",
+    };
+  } catch {
+    return {
+      ids: new Set(),
+      error: "Dokumentasi lokal tidak dapat diperiksa. Meeting tidak dihapus.",
+    };
+  }
+}
 
 /* ========================================
    STYLE OBJECTS (MUI sx tokens)
@@ -138,7 +164,7 @@ const gayaHeader = (mounted) => ({
   flexWrap: "wrap",
   "& h1": {
     margin: 0,
-    color: WARNA.teksGelap,
+    color: "text.primary",
     fontSize: 28,
     fontWeight: 800,
     letterSpacing: "-0.8px",
@@ -146,7 +172,7 @@ const gayaHeader = (mounted) => ({
   },
   "& p": {
     margin: "8px 0 0",
-    color: WARNA.teksRedup,
+    color: "text.secondary",
     fontSize: 13,
     lineHeight: 1.6,
   },
@@ -163,10 +189,11 @@ const gayaHeader = (mounted) => ({
 const gayaKartu = (mounted) => ({
   minWidth: 0,
   padding: "22px",
-  border: `1px solid ${WARNA.garis}`,
+  border: "1px solid",
+  borderColor: "divider",
   borderRadius: "12px",
-  backgroundColor: "#ffffff",
-  boxShadow: "0 1px 3px rgba(30, 20, 48, 0.02)",
+  backgroundColor: "background.paper",
+  boxShadow: "0 1px 3px rgba(9, 24, 39, 0.04)",
   "@media (max-width:700px)": { padding: "16px 12px" },
   ...(mounted ? animasiMasuk("80ms") : {}),
 });
@@ -174,14 +201,15 @@ const gayaKartu = (mounted) => ({
 const gayaTombolBatal = {
   padding: "10px 16px",
   minHeight: 0,
-  border: "1px solid #e7dcfa",
+  border: "1px solid",
+  borderColor: "divider",
   borderRadius: "9px",
-  backgroundColor: "#ffffff",
-  color: WARNA.ungu,
+  backgroundColor: "background.paper",
+  color: "primary.main",
   fontSize: 12,
   fontWeight: 600,
-  "&:hover": { backgroundColor: "#f1eaff", borderColor: "#e7dcfa" },
-  "&:focus-visible": { outline: "2px solid #6d28d9", outlineOffset: 2 },
+  "&:hover": { backgroundColor: "action.hover" },
+  "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
 };
 
 const gayaCari = {
@@ -190,16 +218,16 @@ const gayaCari = {
   "& .MuiOutlinedInput-root": {
     height: 38,
     borderRadius: "8px",
-    backgroundColor: "#ffffff",
+    backgroundColor: "background.paper",
   },
   "& .MuiOutlinedInput-input": {
     padding: "8px 12px",
     fontSize: 12,
-    color: WARNA.teks,
+    color: "text.primary",
   },
   "& .MuiInputAdornment-root": {
     marginRight: "6px",
-    color: WARNA.teksRedup,
+    color: "text.secondary",
   },
   "@media (max-width:700px)": { maxWidth: "none" },
 };
@@ -211,65 +239,45 @@ const gayaFilter = {
     borderRadius: "8px",
     width: "fit-content",
     minWidth: 140,
-    backgroundColor: "#ffffff",
+    backgroundColor: "background.paper",
   },
   "& .MuiSelect-select.MuiOutlinedInput-input": {
     padding: "8px 36px 8px 12px",
     fontSize: 12,
     fontWeight: 600,
-    color: WARNA.teks,
+    color: "text.primary",
   },
-  "& .MuiSelect-icon": { right: 10, color: WARNA.teksRedup },
+  "& .MuiSelect-icon": { right: 10, color: "text.secondary" },
 };
 
 const gayaBadgeTotal = {
   height: 38,
   boxSizing: "border-box",
-  padding: "0 10px",
-  border: `1px solid ${WARNA.garis}`,
+  px: "10px",
+  border: "1px solid",
+  borderColor: "divider",
   borderRadius: "8px",
-  backgroundColor: "#fbf9fe",
-  color: WARNA.teksRedup,
+  backgroundColor: "action.hover",
+  color: "text.secondary",
   fontSize: 11,
   fontWeight: 600,
 };
 
-const gayaTombolAksi = {
-  flexShrink: 0,
-  padding: "6px 8px",
-  minHeight: 44,
-  borderRadius: "8px",
-  fontSize: 11,
-  fontWeight: 600,
-  "& .MuiButton-startIcon": { mr: 0.75 },
-  "&:focus-visible": {
-    outline: `2px solid ${WARNA.navy}`,
-    outlineOffset: 2,
+const gayaIkonAksi = {
+  width: 44,
+  height: 44,
+  p: 1,
+  color: "text.primary",
+  backgroundColor: "transparent",
+  "&:hover": {
+    backgroundColor: "transparent",
+    transform: "scale(1.08)",
   },
-};
-
-const gayaTombolDetail = {
-  ...gayaTombolAksi,
-  backgroundColor: WARNA.navy,
-  border: `1px solid ${WARNA.navy}`,
-  color: "#ffffff",
-  "&:hover": { backgroundColor: "#102940", borderColor: "#102940" },
-};
-
-const gayaTombolUbah = {
-  ...gayaTombolAksi,
-  backgroundColor: WARNA.emas,
-  border: `1px solid ${WARNA.emas}`,
-  color: WARNA.navy,
-  "&:hover": { backgroundColor: "#E1C572", borderColor: "#E1C572" },
-};
-
-const gayaTombolBatalkan = {
-  ...gayaTombolAksi,
-  backgroundColor: "#ffffff",
-  border: `1px solid ${WARNA.navy}`,
-  color: WARNA.navy,
-  "&:hover": { backgroundColor: WARNA.emas, borderColor: WARNA.navy },
+  "&:active": {
+    backgroundColor: "transparent",
+    transform: "scale(0.96)",
+  },
+  "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
 };
 
 const gayaTabel = {
@@ -279,20 +287,21 @@ const gayaTabel = {
   borderCollapse: "collapse",
   "& thead th": {
     padding: "0 12px 12px",
-    borderBottom: `1px solid ${WARNA.garis}`,
-    color: WARNA.teksRedupLembut,
+    borderBottom: "1px solid",
+    borderColor: "divider",
+    color: "text.secondary",
     fontSize: 10,
     fontWeight: 750,
     letterSpacing: "1.1px",
     textTransform: "uppercase",
-    textAlign: "left",
     whiteSpace: "nowrap",
   },
   "& thead th:last-child": { textAlign: "center" },
   "& tbody td": {
     padding: "14px 12px",
-    borderBottom: `1px solid ${WARNA.garisBaris}`,
-    color: WARNA.teks,
+    borderBottom: "1px solid",
+    borderColor: "divider",
+    color: "text.primary",
     fontSize: 12,
     verticalAlign: "middle",
   },
@@ -300,7 +309,7 @@ const gayaTabel = {
     transition: "background-color 140ms ease",
   },
   "& tbody tr:hover": {
-    backgroundColor: "#faf8fe",
+    backgroundColor: "action.hover",
   },
   "& tbody tr:last-child td": {
     borderBottom: "none",
@@ -312,9 +321,24 @@ const gayaTabel = {
    ======================================== */
 
 function BadgeStatus({ status }) {
-  const isSelesai = status === "Selesai";
-  const isBerlangsung = status === "Berlangsung";
-  const isDibatalkan = status === "Dibatalkan";
+  const dark = useTheme().palette.mode === "dark";
+  const styles = {
+    Dijadwalkan: {
+      backgroundColor: dark ? "#193C55" : "#EAF2F8",
+      color: dark ? "#B8DDF4" : "#214E78",
+      borderColor: dark ? "#5E9BBE" : "#B8D3EA",
+    },
+    Berlangsung: {
+      backgroundColor: dark ? "#4A3B1A" : "#FFF3CE",
+      color: dark ? "#F5D98D" : "#70510B",
+      borderColor: dark ? "#D9B760" : "#E6C66A",
+    },
+    Selesai: {
+      backgroundColor: dark ? "#1B4333" : "#E8F3EB",
+      color: dark ? "#A9E4BD" : "#245B3C",
+      borderColor: dark ? "#2FA66A" : "#B8D8C3",
+    },
+  }[status];
 
   return (
     <Box
@@ -330,27 +354,9 @@ function BadgeStatus({ status }) {
         fontWeight: 650,
         lineHeight: 1.2,
         whiteSpace: "nowrap",
-        background: isSelesai
-          ? "#ecfdf5"
-          : isBerlangsung
-            ? WARNA.navy
-            : isDibatalkan
-              ? "#ffffff"
-              : WARNA.emas,
-        color: isSelesai
-          ? "#16a34a"
-          : isBerlangsung
-            ? "#ffffff"
-            : WARNA.navy,
-        border: `1px solid ${
-          isSelesai
-            ? "#bbf7d0"
-            : isDibatalkan
-              ? WARNA.emas
-              : isBerlangsung
-                ? WARNA.navy
-                : WARNA.emas
-        }`,
+        backgroundColor: styles?.backgroundColor ?? (dark ? "#193C55" : "#EAF2F8"),
+        color: styles?.color ?? (dark ? "#B8DDF4" : "#214E78"),
+        border: `1px solid ${styles?.borderColor ?? (dark ? "#5E9BBE" : "#B8D3EA")}`,
       }}
     >
       {status}
@@ -375,10 +381,6 @@ export default function DaftarMeetingSekretaris() {
   const [pesanError, setPesanError] = useState("");
   const [notifikasi, setNotifikasi] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
-  const [meetingUntukBatal, setMeetingUntukBatal] = useState(null);
-  const [alasanPembatalan, setAlasanPembatalan] = useState("");
-  const [pesanPembatalan, setPesanPembatalan] = useState("");
-  const [sedangMembatalkan, setSedangMembatalkan] = useState(false);
 
   useEffect(() => {
     const interval = window.setInterval(
@@ -387,6 +389,10 @@ export default function DaftarMeetingSekretaris() {
     );
     return () => window.clearInterval(interval);
   }, []);
+  const [meetingUntukDihapus, setMeetingUntukDihapus] = useState(null);
+  const [pesanHapusError, setPesanHapusError] = useState("");
+  const [sedangHapus, setSedangHapus] = useState(false);
+  const [dokumentasiLokal] = useState(bacaIdMeetingDenganDokumentasi);
 
   useEffect(() => {
     const message = location.state?.meetingNotification;
@@ -398,10 +404,9 @@ export default function DaftarMeetingSekretaris() {
   useEffect(() => {
     const controller = new AbortController();
     const statusApi = {
-      Terjadwalkan: "terjadwal",
+      Dijadwalkan: "terjadwal",
       Berlangsung: "berlangsung",
       Selesai: "selesai",
-      Dibatalkan: "dibatalkan",
     }[statusFilter];
     const timer = window.setTimeout(async () => {
       if (refreshTick === 0) setSedangMemuat(true);
@@ -438,34 +443,36 @@ export default function DaftarMeetingSekretaris() {
     navigate(ubahMeetingSekretarisPath(item.id));
   };
 
-  const bukaPembatalan = (meeting) => {
-    setMeetingUntukBatal(meeting);
-    setAlasanPembatalan("");
-    setPesanPembatalan("");
-  };
-
-  const submitPembatalan = async (event) => {
-    event.preventDefault();
-    if (!meetingUntukBatal) return;
-    if (!alasanPembatalan.trim()) {
-      setPesanPembatalan("Alasan pembatalan wajib diisi.");
+  const konfirmasiHapus = async () => {
+    if (!meetingUntukDihapus) return;
+    setPesanHapusError("");
+    const dokumentasiTerbaru = bacaIdMeetingDenganDokumentasi();
+    if (dokumentasiTerbaru.error) {
+      setPesanHapusError(dokumentasiTerbaru.error);
+      return;
+    }
+    if (dokumentasiTerbaru.ids.has(meetingUntukDihapus.id)) {
+      setPesanHapusError(
+        "Meeting tidak dapat dihapus karena masih memiliki dokumentasi.",
+      );
       return;
     }
 
-    setSedangMembatalkan(true);
-    setPesanPembatalan("");
+    setSedangHapus(true);
     try {
-      await batalkanMeeting(meetingUntukBatal.id, alasanPembatalan.trim());
-      setMeetingUntukBatal(null);
-      setNotifikasi("Meeting berhasil dibatalkan.");
-      setRefreshTick((tick) => tick + 1);
-      outletCtx?.muatMeetings?.();
+      await hapusMeeting(meetingUntukDihapus.id);
+      setDaftarMeeting((current) =>
+        current.filter((meeting) => meeting.id !== meetingUntukDihapus.id),
+      );
+      await outletCtx?.muatMeetings?.();
+      setMeetingUntukDihapus(null);
+      setNotifikasi("Meeting berhasil dihapus.");
     } catch (error) {
-      setPesanPembatalan(
-        error instanceof Error ? error.message : "Meeting tidak dapat dibatalkan.",
+      setPesanHapusError(
+        error instanceof Error ? error.message : "Meeting tidak dapat dihapus.",
       );
     } finally {
-      setSedangMembatalkan(false);
+      setSedangHapus(false);
     }
   };
 
@@ -559,11 +566,11 @@ export default function DaftarMeetingSekretaris() {
 
         {/* TABEL ATAU EMPTY STATE */}
         {pesanError ? (
-          <Typography role="alert" sx={{ py: 4, color: WARNA.bahaya, textAlign: "center", fontSize: 13 }}>
+          <Typography role="alert" sx={{ py: 4, color: "error.main", textAlign: "center", fontSize: 13 }}>
             {pesanError}
           </Typography>
         ) : sedangMemuat ? (
-          <Typography role="status" sx={{ py: 4, color: WARNA.teksRedup, textAlign: "center", fontSize: 13 }}>
+          <Typography role="status" sx={{ py: 4, color: "text.secondary", textAlign: "center", fontSize: 13 }}>
             Memuat data meeting...
           </Typography>
         ) : daftarMeeting.length === 0 ? (
@@ -584,15 +591,16 @@ export default function DaftarMeetingSekretaris() {
                 display: "grid",
                 placeItems: "center",
                 borderRadius: "18px",
-                background: `linear-gradient(135deg, ${WARNA.unguLight}, ${WARNA.ungu})`,
-                color: "#ffffff",
+                background: (theme) =>
+                  `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.main})`,
+                color: "primary.contrastText",
               }}
             >
               <IkonKalender />
             </Box>
             <Typography
               sx={{
-                color: WARNA.teksGelap,
+                color: "text.primary",
                 fontSize: 16,
                 fontWeight: 700,
                 marginBottom: "6px",
@@ -603,7 +611,7 @@ export default function DaftarMeetingSekretaris() {
             <Typography
               sx={{
                 maxWidth: 400,
-                color: WARNA.teksRedup,
+                color: "text.secondary",
                 fontSize: 12,
                 lineHeight: 1.6,
                 marginBottom: "16px",
@@ -636,8 +644,8 @@ export default function DaftarMeetingSekretaris() {
                   <TableCell sx={{ width: "14%" }}>Waktu</TableCell>
                   <TableCell sx={{ width: "13%" }}>Lokasi</TableCell>
                   <TableCell sx={{ width: "8%" }}>Peserta</TableCell>
-                  <TableCell sx={{ width: "16%" }}>Status</TableCell>
-                  <TableCell sx={{ width: "28%" }}>Aksi</TableCell>
+                  <TableCell align="center" sx={{ width: "16%" }}>Status</TableCell>
+                  <TableCell align="center" sx={{ width: "28%" }}>Aksi</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -648,7 +656,7 @@ export default function DaftarMeetingSekretaris() {
                       <Typography
                         component="div"
                         sx={{
-                          color: WARNA.teks,
+                          color: "text.primary",
                           fontSize: 13,
                           fontWeight: 700,
                           lineHeight: 1.4,
@@ -660,7 +668,7 @@ export default function DaftarMeetingSekretaris() {
                       <Typography
                         component="div"
                         sx={{
-                          color: WARNA.teksRedup,
+                          color: "text.secondary",
                           fontSize: 11,
                           fontWeight: 500,
                           marginTop: "2px",
@@ -675,7 +683,7 @@ export default function DaftarMeetingSekretaris() {
                       <Typography
                         component="div"
                         sx={{
-                          color: WARNA.teks,
+                          color: "text.primary",
                           fontSize: 12,
                           fontWeight: 600,
                           lineHeight: 1.3,
@@ -687,9 +695,10 @@ export default function DaftarMeetingSekretaris() {
                       <Typography
                         component="div"
                         sx={{
-                          color: WARNA.teksRedup,
+                          color: "text.secondary",
                           fontSize: 11,
                           marginTop: "2px",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {meeting.waktu}
@@ -701,7 +710,7 @@ export default function DaftarMeetingSekretaris() {
                       <Typography
                         sx={{
                           fontSize: 12,
-                          color: WARNA.teks,
+                          color: "text.primary",
                           overflowWrap: "anywhere",
                         }}
                       >
@@ -711,76 +720,107 @@ export default function DaftarMeetingSekretaris() {
 
                     {/* KOLOM PESERTA */}
                     <TableCell>
-                      <Typography sx={{ fontSize: 12, color: WARNA.teks }}>
+                      <Typography sx={{ fontSize: 12, color: "text.primary" }}>
                         {meeting.peserta}
                       </Typography>
                     </TableCell>
 
                     {/* KOLOM STATUS */}
-                    <TableCell>
-                      <BadgeStatus
-                        status={
-                          meeting.statusApi === "terjadwal"
-                            ? "Terjadwalkan"
-                            : meeting.status
-                        }
-                      />
+                    <TableCell align="center">
+                      <BadgeStatus status={meeting.status} />
                     </TableCell>
 
                     {/* KOLOM AKSI */}
-                    <TableCell sx={{ textAlign: "right" }}>
+                    <TableCell align="center">
                       <Box
                         sx={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "flex-end",
-                          gap: "6px",
+                          display: "grid",
+                          justifyItems: "center",
+                          gap: "4px",
                         }}
                       >
-                        <Button
-                          variant="outlined"
-                          disableElevation
-                          startIcon={<VisibilityOutlinedIcon fontSize="small" />}
-                          onClick={() =>
-                            navigate(detailMeetingSekretarisPath(meeting.id))
-                          }
-                          sx={gayaTombolDetail}
+                        {meeting.statusApi === "terjadwal" &&
+                          (!meeting.canDelete ||
+                            dokumentasiLokal.ids.has(meeting.id) ||
+                            dokumentasiLokal.error) && (
+                            <Typography
+                              role={dokumentasiLokal.error ? "alert" : undefined}
+                              sx={{
+                                maxWidth: 190,
+                                color: "text.secondary",
+                                fontSize: 10,
+                                textAlign: "left",
+                              }}
+                            >
+                              {dokumentasiLokal.error ||
+                                (dokumentasiLokal.ids.has(meeting.id)
+                                  ? "Meeting memiliki dokumentasi."
+                                  : meeting.deleteBlockReason)}
+                            </Typography>
+                          )}
+                        <Box
+                          sx={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(3, 44px)",
+                            gap: "8px",
+                          }}
                         >
-                          Detail
-                        </Button>
-                        {meeting.statusApi === "terjadwal" && (
-                          <>
-                            <Button
-                              variant="outlined"
-                              disableElevation
-                              startIcon={<EditOutlinedIcon fontSize="small" />}
-                              onClick={() => bukaUbah(meeting)}
-                              sx={gayaTombolUbah}
+                          <Tooltip title="Detail meeting" describeChild>
+                            <IconButton
+                              aria-label={`Lihat detail meeting ${meeting.judul}`}
+                              disableRipple
+                              onClick={() =>
+                                navigate(detailMeetingSekretarisPath(meeting.id))
+                              }
+                              sx={{ ...gayaIkonAksi, gridColumn: 1 }}
                             >
-                              Ubah
-                            </Button>
-                            <Button
-                              variant="outlined"
-                              disableElevation
-                              startIcon={<CancelOutlinedIcon fontSize="small" />}
-                              onClick={() => bukaPembatalan(meeting)}
-                              sx={gayaTombolBatalkan}
-                            >
-                              Batalkan
-                            </Button>
-                          </>
-                        )}
-                        {meeting.statusApi === "berlangsung" && (
-                          <Button
-                            variant="outlined"
-                            disableElevation
-                            startIcon={<CancelOutlinedIcon fontSize="small" />}
-                            onClick={() => bukaPembatalan(meeting)}
-                            sx={gayaTombolBatalkan}
-                          >
-                            Batalkan
-                          </Button>
-                        )}
+                              <VisibilityOutlinedIcon
+                                aria-hidden="true"
+                                fontSize="small"
+                              />
+                            </IconButton>
+                          </Tooltip>
+                          {meeting.statusApi !== "selesai" && (
+                            <Tooltip title="Ubah meeting" describeChild>
+                              <IconButton
+                                aria-label={`Ubah meeting ${meeting.judul}`}
+                                disableRipple
+                                onClick={() => bukaUbah(meeting)}
+                                sx={{ ...gayaIkonAksi, gridColumn: 2 }}
+                              >
+                                <EditOutlinedIcon
+                                  aria-hidden="true"
+                                  fontSize="small"
+                                />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {meeting.statusApi === "terjadwal" &&
+                            meeting.canDelete &&
+                            !dokumentasiLokal.ids.has(meeting.id) &&
+                            !dokumentasiLokal.error && (
+                              <Tooltip title="Hapus meeting" describeChild>
+                                <IconButton
+                                  aria-label={`Hapus meeting ${meeting.judul}`}
+                                  disableRipple
+                                  onClick={() => {
+                                    setPesanHapusError("");
+                                    setMeetingUntukDihapus(meeting);
+                                  }}
+                                  sx={{
+                                    ...gayaIkonAksi,
+                                    color: "error.main",
+                                    gridColumn: 3,
+                                  }}
+                                >
+                                  <DeleteOutlinedIcon
+                                    aria-hidden="true"
+                                    fontSize="small"
+                                  />
+                                </IconButton>
+                              </Tooltip>
+                            )}
+                        </Box>
                       </Box>
                     </TableCell>
                   </TableRow>
@@ -790,76 +830,65 @@ export default function DaftarMeetingSekretaris() {
           </TableContainer>
         )}
       </Box>
-      <Dialog
-        open={Boolean(meetingUntukBatal)}
-        onClose={() => {
-          if (!sedangMembatalkan) setMeetingUntukBatal(null);
-        }}
-        maxWidth="sm"
-        fullWidth
-        aria-labelledby="meeting-cancellation-title"
-      >
-        <Box component="form" onSubmit={submitPembatalan}>
-          <DialogTitle id="meeting-cancellation-title">
-            Batalkan meeting
-          </DialogTitle>
-          <DialogContent sx={{ display: "grid", gap: 1.5 }}>
-            <Typography sx={{ color: WARNA.teks, fontWeight: 700 }}>
-              {meetingUntukBatal?.judul}
-            </Typography>
-            <Typography sx={{ color: WARNA.teksRedup, fontSize: 13 }}>
-              {meetingUntukBatal?.tanggalLengkap} · {meetingUntukBatal?.jamLengkap}
-              {" · "}
-              {meetingUntukBatal?.lokasi}
-            </Typography>
-            <Typography sx={{ color: WARNA.teksRedup, fontSize: 13 }}>
-              {meetingUntukBatal?.peserta} peserta
-            </Typography>
-            <TextField
-              autoFocus
-              required
-              multiline
-              minRows={3}
-              label="Alasan pembatalan"
-              value={alasanPembatalan}
-              onChange={(event) => {
-                setAlasanPembatalan(event.target.value);
-                setPesanPembatalan("");
-              }}
-              helperText="Wajib diisi (maksimal 2000 karakter)."
-              slotProps={{ htmlInput: { maxLength: 2000 } }}
-              fullWidth
-            />
-            {pesanPembatalan && (
-              <Typography role="alert" sx={{ color: WARNA.bahaya, fontSize: 13 }}>
-                {pesanPembatalan}
-              </Typography>
-            )}
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button
-              onClick={() => setMeetingUntukBatal(null)}
-              disabled={sedangMembatalkan}
-            >
-              Kembali
-            </Button>
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={sedangMembatalkan || !alasanPembatalan.trim()}
-              sx={{ bgcolor: WARNA.bahaya }}
-            >
-              {sedangMembatalkan ? "Membatalkan..." : "Batalkan meeting"}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>
       <Snackbar
         open={Boolean(notifikasi)}
         autoHideDuration={3000}
         message={notifikasi}
         onClose={() => setNotifikasi("")}
       />
+      <Dialog
+        open={Boolean(meetingUntukDihapus)}
+        onClose={() => {
+          if (!sedangHapus) {
+            setMeetingUntukDihapus(null);
+            setPesanHapusError("");
+          }
+        }}
+        aria-labelledby="konfirmasi-hapus-meeting-title"
+      >
+        <DialogTitle id="konfirmasi-hapus-meeting-title">
+          Hapus meeting?
+        </DialogTitle>
+        <DialogContent dividers>
+          <Typography sx={{ color: "text.primary", fontSize: 13, fontWeight: 700 }}>
+            {meetingUntukDihapus?.judul}
+          </Typography>
+          <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
+            {meetingUntukDihapus?.kode} · {meetingUntukDihapus?.tanggalLengkap} ·{" "}
+            {meetingUntukDihapus?.waktu}
+          </Typography>
+          <Typography sx={{ mt: 1.5, color: "text.secondary", fontSize: 12 }}>
+            Meeting dengan notulen, tindak lanjut, atau dokumentasi tidak dapat
+            dihapus. Tindakan ini tidak dapat dibatalkan.
+          </Typography>
+          {pesanHapusError && (
+            <Typography role="alert" sx={{ mt: 1.5, color: "error.main", fontSize: 12 }}>
+              {pesanHapusError}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ gap: 1 }}>
+          <Button
+            onClick={() => {
+              setMeetingUntukDihapus(null);
+              setPesanHapusError("");
+            }}
+            disabled={sedangHapus}
+            sx={{ minHeight: 44, color: "text.primary" }}
+          >
+            Batal
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={konfirmasiHapus}
+            disabled={sedangHapus}
+            sx={{ minHeight: 44 }}
+          >
+            {sedangHapus ? "Menghapus..." : "Hapus meeting"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

@@ -32,10 +32,9 @@ const NAMA_BULAN = [
   "Desember",
 ];
 const WARNA_STATUS = {
-  terjadwal: "#D9B760",
-  berlangsung: "#5E9BBE",
+  terjadwal: "#5E9BBE",
+  berlangsung: "#D9B760",
   selesai: "#2FA66A",
-  dibatalkan: "#D95757",
 };
 
 function formatTanggalISO(date) {
@@ -223,7 +222,6 @@ function KalenderMeeting({ meetings, sedangMemuat, pesanError, onTambah, onDetai
           ["Dijadwalkan", WARNA_STATUS.terjadwal],
           ["Berlangsung", WARNA_STATUS.berlangsung],
           ["Selesai", WARNA_STATUS.selesai],
-          ["Dibatalkan", WARNA_STATUS.dibatalkan],
         ].map(([label, color]) => (
           <Box key={label} sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
             <Box aria-hidden="true" sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: color }} />

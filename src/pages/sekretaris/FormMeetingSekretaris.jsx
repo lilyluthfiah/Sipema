@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -14,7 +19,6 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { WARNA } from "../../theme/sipemaTheme";
 import {
   ambilKaryawan,
   ambilMeeting,
@@ -65,7 +69,7 @@ function Field({ label, htmlFor, children }) {
       <Typography
         component="label"
         htmlFor={htmlFor}
-        sx={{ color: WARNA.teksLabel, fontSize: 12, fontWeight: 700 }}
+        sx={{ color: "text.primary", fontSize: 12, fontWeight: 700 }}
       >
         {label}
       </Typography>
@@ -78,6 +82,7 @@ function FormMeetingSekretarisView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const outletCtx = useOutletContext();
   const basePath = location.pathname.startsWith(rute.monitoringMeeting)
     ? rute.monitoringMeeting
     : ruteSekretaris.meeting;
@@ -173,6 +178,7 @@ function FormMeetingSekretarisView() {
           .map((item) => item.trim())
           .filter(Boolean),
       }, id);
+      await outletCtx?.muatMeetings?.();
       navigate(basePath, {
         state: {
           meetingNotification: isEdit
@@ -211,18 +217,18 @@ function FormMeetingSekretarisView() {
       <Button
         startIcon={<ArrowBackIcon />}
         onClick={() => navigate(basePath)}
-        sx={{ mb: 1.5, px: 0, color: WARNA.teksRedup }}
+        sx={{ mb: 1.5, px: 0, color: "text.secondary" }}
       >
         Kembali ke daftar meeting
       </Button>
       <Box sx={{ mb: 2 }}>
         <Typography
           component="h1"
-          sx={{ m: 0, color: WARNA.teksGelap, fontSize: 24, fontWeight: 800 }}
+          sx={{ m: 0, color: "text.primary", fontSize: 24, fontWeight: 800 }}
         >
           Form meeting
         </Typography>
-        <Typography sx={{ mt: 0.5, color: WARNA.teksRedup, fontSize: 12 }}>
+        <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
           Buat meeting baru atau ubah meeting yang sudah ada, lalu atur
           pesertanya.
         </Typography>
@@ -243,7 +249,7 @@ function FormMeetingSekretarisView() {
       >
         <Card
           variant="outlined"
-          sx={{ p: { xs: 2, md: 2.5 }, borderColor: WARNA.garis }}
+          sx={{ p: { xs: 2, md: 2.5 }, borderColor: "divider" }}
         >
           <Box sx={{ display: "grid", gap: 1.5 }}>
             <Field label="Judul meeting" htmlFor="meeting-title">
@@ -353,14 +359,15 @@ function FormMeetingSekretarisView() {
               />
             </Field>
             {pesanError && (
-              <Typography role="alert" sx={{ color: WARNA.bahaya, fontSize: 12 }}>
+              <Typography role="alert" sx={{ color: "error.main", fontSize: 12 }}>
                 {pesanError}
               </Typography>
             )}
             <Box
               sx={{
                 pt: 1.5,
-                borderTop: `1px solid ${WARNA.garis}`,
+                borderTop: "1px solid",
+                borderColor: "divider",
                 display: "flex",
                 flexDirection: { xs: "column", sm: "row" },
                 justifyContent: "flex-end",
@@ -388,7 +395,7 @@ function FormMeetingSekretarisView() {
 
         <Card
           variant="outlined"
-          sx={{ p: { xs: 2, md: 2.5 }, borderColor: WARNA.garis }}
+          sx={{ p: { xs: 2, md: 2.5 }, borderColor: "divider" }}
         >
           <Box
             sx={{
@@ -404,7 +411,7 @@ function FormMeetingSekretarisView() {
             </Typography>
             <Typography
               aria-live="polite"
-              sx={{ color: WARNA.teksRedup, fontSize: 11 }}
+              sx={{ color: "text.secondary", fontSize: 11 }}
             >
               {namaPeserta.length} dipilih
             </Typography>
@@ -421,7 +428,7 @@ function FormMeetingSekretarisView() {
           {namaPeserta.length === 0 ? (
             <Typography
               role="status"
-              sx={{ color: WARNA.teksRedup, fontSize: 12 }}
+              sx={{ color: "text.secondary", fontSize: 12 }}
             >
               Belum ada peserta dipilih.
             </Typography>
@@ -453,7 +460,7 @@ function FormMeetingSekretarisView() {
               ))}
             </Box>
           )}
-          <Typography sx={{ mt: 1.5, color: WARNA.teksRedup, fontSize: 11 }}>
+          <Typography sx={{ mt: 1.5, color: "text.secondary", fontSize: 11 }}>
             Peserta tersimpan bersama meeting saat Anda menekan Simpan meeting.
           </Typography>
         </Card>
@@ -469,7 +476,7 @@ function FormMeetingSekretarisView() {
           Pilih peserta meeting
         </DialogTitle>
         <DialogContent dividers sx={{ display: "grid", gap: 1.5 }}>
-          <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+          <Typography sx={{ color: "text.secondary", fontSize: 12 }}>
             Pilihan ini tersimpan bersama meeting setelah Anda menekan Simpan
             meeting.
           </Typography>
@@ -518,11 +525,11 @@ function FormMeetingSekretarisView() {
             fullWidth
             sx={{
               "& .MuiOutlinedInput-notchedOutline": {
-                borderColor: WARNA.teksRedup,
+                borderColor: "text.secondary",
               },
             }}
           />
-          <Typography sx={{ color: WARNA.teksRedup, fontSize: 11 }}>
+          <Typography sx={{ color: "text.secondary", fontSize: 11 }}>
             Pilih Semua berlaku untuk karyawan yang tampil pada daftar.
           </Typography>
           <Typography aria-live="polite" sx={{ fontSize: 12, fontWeight: 700 }}>
@@ -537,14 +544,15 @@ function FormMeetingSekretarisView() {
               display: "grid",
               gap: 0.5,
               p: 1,
-              border: `1px solid ${WARNA.garis}`,
+              border: "1px solid",
+              borderColor: "divider",
               borderRadius: 1,
             }}
           >
             {karyawanTersaring.length === 0 ? (
               <Typography
                 role="status"
-                sx={{ py: 1, color: WARNA.teksRedup, fontSize: 12 }}
+                sx={{ py: 1, color: "text.secondary", fontSize: 12 }}
               >
                 {karyawan.length === 0
                   ? "Tidak ada karyawan aktif yang tersedia."
@@ -574,11 +582,12 @@ function FormMeetingSekretarisView() {
                     width: "100%",
                     minHeight: 44,
                     px: 0.5,
-                    borderBottom: `1px solid ${WARNA.garis}`,
+                    borderBottom: "1px solid",
+                    borderColor: "divider",
                     cursor: "pointer",
                     "& .MuiFormControlLabel-label": {
                       flex: 1,
-                      color: WARNA.teks,
+                      color: "text.primary",
                       fontSize: 12,
                     },
                   }}

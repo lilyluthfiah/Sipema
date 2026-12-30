@@ -39,7 +39,7 @@ function buatTema(mode) {
       },
       text: {
         primary: gelap ? "#F7FAFC" : "#102A43",
-        secondary: gelap ? "#B9C7D6" : "#60758A",
+        secondary: gelap ? "#B9C7D6" : "#566B80",
       },
       divider: gelap ? "#29465F" : "#DCE5EF",
       error: { main: gelap ? "#FFB4AB" : "#B42318" },

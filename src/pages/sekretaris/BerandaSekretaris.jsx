@@ -33,10 +33,9 @@ const NAMA_BULAN = [
 ];
 
 const warnaStatus = {
-  terjadwal: "#D9B760",
-  berlangsung: "#5E9BBE",
+  terjadwal: "#5E9BBE",
+  berlangsung: "#D9B760",
   selesai: "#2FA66A",
-  dibatalkan: "#D95757",
 };
 
 const MEETINGS_EMPTY = [];
@@ -244,7 +243,6 @@ function KalenderMeeting({ meetings, onTambah, onDetail }) {
           ["Dijadwalkan", warnaStatus.terjadwal],
           ["Berlangsung", warnaStatus.berlangsung],
           ["Selesai", warnaStatus.selesai],
-          ["Dibatalkan", warnaStatus.dibatalkan],
         ].map(([label, color]) => (
           <Box key={label} sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
             <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: color }} />
@@ -317,7 +315,6 @@ export default function BerandaSekretaris() {
     const meetingMendatang = meetings.filter(
       (meeting) =>
         meeting.tanggalISO >= todayISO &&
-        meeting.statusApi !== "dibatalkan" &&
         meeting.statusApi !== "selesai",
     );
     const notulenBelumDibuat = meetings.filter(
@@ -362,7 +359,6 @@ export default function BerandaSekretaris() {
         .filter(
           (meeting) =>
             meeting.tanggalISO >= todayISO &&
-            meeting.statusApi !== "dibatalkan" &&
             meeting.statusApi !== "selesai",
         )
         .sort(

@@ -14,7 +14,6 @@ import {
 } from "react-router-dom";
 import { ambilMeeting } from "../../api/meetingApi";
 import { ruteKaryawan } from "../../router/rute";
-import { WARNA } from "../../theme/sipemaTheme";
 import { animasiMasuk } from "../../theme/animasi";
 
 const NAMA_TAB = ["Info", "Peserta"];
@@ -59,7 +58,7 @@ export default function DetailMeetingKaryawan() {
 
   if (sedangMemuat) {
     return (
-      <Typography role="status" sx={{ py: 4, color: WARNA.teksRedup }}>
+      <Typography role="status" sx={{ py: 4, color: "text.secondary" }}>
         Memuat detail meeting...
       </Typography>
     );
@@ -75,21 +74,22 @@ export default function DetailMeetingKaryawan() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          border: `1px solid ${WARNA.garis}`,
+          border: "1px solid",
+          borderColor: "divider",
           borderRadius: "12px",
-          backgroundColor: "#fff",
+          backgroundColor: "background.paper",
           textAlign: "center",
         }}
       >
-        <Typography component="h1" sx={{ color: WARNA.teksGelap, fontSize: 20, fontWeight: 700 }}>
+        <Typography component="h1" sx={{ color: "text.primary", fontSize: 20, fontWeight: 700 }}>
           Meeting tidak ditemukan
         </Typography>
-        <Typography sx={{ mt: 0.5, color: WARNA.teksRedup, fontSize: 12 }}>
+        <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
           {pesanError || "Data meeting yang diminta tidak tersedia."}
         </Typography>
         <Button
           onClick={() => navigate(ruteKaryawan.meeting)}
-          sx={{ mt: 2, color: WARNA.ungu, fontSize: 12 }}
+          sx={{ mt: 2, color: "primary.main", fontSize: 12 }}
         >
           Kembali ke jadwal meeting
         </Button>
@@ -108,7 +108,7 @@ export default function DetailMeetingKaryawan() {
         <Button
           startIcon={<ArrowBackIcon />}
           onClick={() => navigate(ruteKaryawan.meeting)}
-          sx={{ mb: 1, px: 0, color: WARNA.teksRedup, fontSize: 12 }}
+          sx={{ mb: 1, px: 0, color: "text.secondary", fontSize: 12 }}
         >
           Kembali ke jadwal meeting
         </Button>
@@ -116,7 +116,7 @@ export default function DetailMeetingKaryawan() {
           component="h1"
           sx={{
             m: 0,
-            color: WARNA.teksGelap,
+            color: "text.primary",
             fontSize: { xs: 23, md: 28 },
             fontWeight: 800,
             letterSpacing: "-0.8px",
@@ -124,7 +124,7 @@ export default function DetailMeetingKaryawan() {
         >
           {meeting.judul}
         </Typography>
-        <Typography sx={{ mt: 0.5, color: WARNA.teksRedup, fontSize: 12 }}>
+        <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
           {meeting.kode} · {meeting.tanggalLengkap} · {meeting.lokasi}
         </Typography>
       </Box>
@@ -132,7 +132,7 @@ export default function DetailMeetingKaryawan() {
       <Card
         variant="outlined"
         sx={{
-          borderColor: WARNA.garis,
+          borderColor: "divider",
           borderRadius: "3px",
           overflow: "hidden",
           ...animasiMasuk("80ms"),
@@ -146,17 +146,18 @@ export default function DetailMeetingKaryawan() {
           aria-label="Tab detail meeting"
           sx={{
             px: { xs: 1, md: 1.5 },
-            borderBottom: `1px solid ${WARNA.garis}`,
+            borderBottom: "1px solid",
+            borderColor: "divider",
             "& .MuiTab-root": {
               minHeight: 48,
               px: { xs: 1.5, md: 2 },
               textTransform: "none",
-              color: WARNA.teksRedup,
+              color: "text.secondary",
               fontSize: 12,
               fontWeight: 600,
             },
-            "& .Mui-selected": { color: WARNA.teksGelap },
-            "& .MuiTabs-indicator": { height: 2, backgroundColor: WARNA.teksGelap },
+            "& .Mui-selected": { color: "text.primary" },
+            "& .MuiTabs-indicator": { height: 2, backgroundColor: "primary.main" },
           }}
         >
           {NAMA_TAB.map((nama, index) => (
@@ -197,28 +198,34 @@ export default function DetailMeetingKaryawan() {
                   ["Jumlah peserta", `${peserta.length} orang`],
                 ].map(([label, value]) => (
                   <Box key={label}>
-                    <Typography sx={{ mb: 0.5, color: WARNA.teksRedup, fontSize: 11 }}>
+                    <Typography sx={{ mb: 0.5, color: "text.secondary", fontSize: 11 }}>
                       {label}
                     </Typography>
-                    <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600 }}>
+                    <Typography sx={{ color: "text.primary", fontSize: 13, fontWeight: 600 }}>
                       {value || "—"}
                     </Typography>
                   </Box>
                 ))}
                 <Box>
-                  <Typography sx={{ mb: 0.5, color: WARNA.teksRedup, fontSize: 11 }}>
+                  <Typography sx={{ mb: 0.5, color: "text.secondary", fontSize: 11 }}>
                     Status meeting
                   </Typography>
                   <Chip
                     size="small"
                     label={meeting.status}
-                    color={meeting.status === "Selesai" ? "success" : "primary"}
+                    color={
+                      meeting.statusApi === "selesai"
+                        ? "success"
+                        : meeting.statusApi === "berlangsung"
+                          ? "warning"
+                          : "info"
+                    }
                     variant="outlined"
                   />
                 </Box>
               </Box>
               <Box>
-                <Typography sx={{ mb: 1, color: WARNA.teksRedup, fontSize: 11 }}>
+                <Typography sx={{ mb: 1, color: "text.secondary", fontSize: 11 }}>
                   Agenda
                 </Typography>
                 {agenda.length ? (
@@ -227,14 +234,14 @@ export default function DetailMeetingKaryawan() {
                       <Typography
                         component="li"
                         key={`${item}-${index}`}
-                        sx={{ mb: 0.5, color: WARNA.teks, fontSize: 13 }}
+                        sx={{ mb: 0.5, color: "text.primary", fontSize: 13 }}
                       >
                         {item}
                       </Typography>
                     ))}
                   </Box>
                 ) : (
-                  <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+                  <Typography sx={{ color: "text.secondary", fontSize: 12 }}>
                     Agenda belum tersedia.
                   </Typography>
                 )}
@@ -256,7 +263,8 @@ export default function DetailMeetingKaryawan() {
                       alignItems: "center",
                       gap: 1.25,
                       p: 1.25,
-                      border: `1px solid ${WARNA.garis}`,
+                      border: "1px solid",
+                      borderColor: "divider",
                       borderRadius: 1,
                     }}
                   >
@@ -264,21 +272,21 @@ export default function DetailMeetingKaryawan() {
                       sx={{
                         width: 32,
                         height: 32,
-                        bgcolor: WARNA.emas,
-                        color: WARNA.navy,
+                        bgcolor: "primary.main",
+                        color: "primary.contrastText",
                         fontSize: 10,
                         fontWeight: 700,
                       }}
                     >
                       {inisial(nama)}
                     </Avatar>
-                    <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>
+                    <Typography sx={{ color: "text.primary", fontSize: 13 }}>
                       {nama}
                     </Typography>
                   </Box>
                 ))}
                 {!peserta.length && (
-                  <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+                  <Typography sx={{ color: "text.secondary", fontSize: 12 }}>
                     Belum ada peserta meeting.
                   </Typography>
                 )}

@@ -9,7 +9,6 @@ import Chip from "@mui/material/Chip";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
-import { WARNA } from "../../theme/sipemaTheme";
 import { ambilMeeting } from "../../api/meetingApi";
 import { ruteSekretaris } from "../../router/rute";
 
@@ -24,25 +23,14 @@ function inisial(nama) {
     .toUpperCase();
 }
 
-function formatWaktuPembatalan(value) {
-  if (!value) return "—";
-  const tanggal = new Date(value);
-  if (Number.isNaN(tanggal.getTime())) return value;
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "long",
-    timeStyle: "short",
-    timeZone: "Asia/Jakarta",
-  }).format(tanggal);
-}
-
 function DetailInfo({ label, children }) {
   return (
     <Box>
-      <Typography sx={{ mb: 0.5, color: WARNA.teksRedup, fontSize: 11 }}>
+      <Typography sx={{ mb: 0.5, color: "text.secondary", fontSize: 11 }}>
         {label}
       </Typography>
-      <Typography sx={{ color: WARNA.teks, fontSize: 13, fontWeight: 600 }}>
-        {children || "-"}
+      <Typography sx={{ color: "text.primary", fontSize: 13, fontWeight: 600 }}>
+        {children || "—"}
       </Typography>
     </Box>
   );
@@ -98,7 +86,7 @@ function DetailMeetingSekretarisView() {
       <Button
         startIcon={<ArrowBackIcon />}
         onClick={() => navigate(ruteSekretaris.meeting)}
-        sx={{ mb: 1.5, px: 0, color: WARNA.teksRedup }}
+        sx={{ mb: 1.5, px: 0, color: "text.secondary" }}
       >
         Kembali ke daftar meeting
       </Button>
@@ -115,11 +103,11 @@ function DetailMeetingSekretarisView() {
         <Box>
           <Typography
             component="h1"
-            sx={{ m: 0, color: WARNA.teksGelap, fontSize: 23, fontWeight: 800 }}
+            sx={{ m: 0, color: "text.primary", fontSize: 23, fontWeight: 800 }}
           >
             {meeting.judul}
           </Typography>
-          <Typography sx={{ mt: 0.5, color: WARNA.teksRedup, fontSize: 12 }}>
+          <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
             {meeting.kode} · {meeting.tanggalLengkap} · {meeting.lokasi}
           </Typography>
         </Box>
@@ -139,7 +127,7 @@ function DetailMeetingSekretarisView() {
 
       <Card
         variant="outlined"
-        sx={{ borderColor: WARNA.garis, overflow: "hidden" }}
+        sx={{ borderColor: "divider", overflow: "hidden" }}
       >
         <Tabs
           value={tabAktif}
@@ -149,17 +137,18 @@ function DetailMeetingSekretarisView() {
           aria-label="Tab detail meeting"
           sx={{
             px: { xs: 1, md: 1.5 },
-            borderBottom: `1px solid ${WARNA.garis}`,
+            borderBottom: "1px solid",
+            borderColor: "divider",
             "& .MuiTab-root": {
               minHeight: 48,
               px: { xs: 1.5, md: 2 },
               textTransform: "none",
-              color: WARNA.teksRedup,
+              color: "text.secondary",
               fontSize: 12,
               fontWeight: 600,
             },
-            "& .Mui-selected": { color: WARNA.teksGelap },
-            "& .MuiTabs-indicator": { height: 2, backgroundColor: WARNA.teksGelap },
+            "& .Mui-selected": { color: "text.primary" },
+            "& .MuiTabs-indicator": { height: 2, backgroundColor: "primary.main" },
           }}
         >
           {NAMA_TAB.map((nama, index) => (
@@ -206,30 +195,23 @@ function DetailMeetingSekretarisView() {
                     size="small"
                     label={
                       meeting.statusApi === "terjadwal"
-                        ? "Terjadwalkan"
+                        ? "Dijadwalkan"
                         : meeting.status
                     }
-                    color={meeting.status === "Selesai" ? "success" : "primary"}
+                    color={
+                      meeting.statusApi === "selesai"
+                        ? "success"
+                        : meeting.statusApi === "berlangsung"
+                          ? "warning"
+                          : "info"
+                    }
                     variant="outlined"
                   />
                 </DetailInfo>
-                {meeting.statusApi === "dibatalkan" && (
-                  <>
-                    <DetailInfo label="Alasan pembatalan">
-                      {meeting.cancellationReason}
-                    </DetailInfo>
-                    <DetailInfo label="Waktu pembatalan">
-                      {formatWaktuPembatalan(meeting.cancelledAt)}
-                    </DetailInfo>
-                    <DetailInfo label="Dibatalkan oleh">
-                      {meeting.cancelledBy?.name}
-                    </DetailInfo>
-                  </>
-                )}
               </Box>
               <Box>
                 <Typography
-                  sx={{ mb: 1, color: WARNA.teksRedup, fontSize: 11 }}
+                  sx={{ mb: 1, color: "text.secondary", fontSize: 11 }}
                 >
                   Agenda
                 </Typography>
@@ -238,13 +220,13 @@ function DetailMeetingSekretarisView() {
                     <Typography
                       component="li"
                       key={`${item}-${index}`}
-                      sx={{ mb: 0.5, color: WARNA.teks, fontSize: 13 }}
+                      sx={{ mb: 0.5, color: "text.primary", fontSize: 13 }}
                     >
                       {item}
                     </Typography>
                   ))}
                   {!meeting.agenda.length && (
-                    <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+                    <Typography sx={{ color: "text.secondary", fontSize: 12 }}>
                       Belum ada agenda meeting.
                     </Typography>
                   )}
@@ -267,7 +249,8 @@ function DetailMeetingSekretarisView() {
                       alignItems: "center",
                       gap: 1.25,
                       p: 1.25,
-                      border: `1px solid ${WARNA.garis}`,
+                      border: "1px solid",
+                      borderColor: "divider",
                       borderRadius: 1,
                     }}
                   >
@@ -275,21 +258,21 @@ function DetailMeetingSekretarisView() {
                       sx={{
                         width: 32,
                         height: 32,
-                        bgcolor: WARNA.emas,
-                        color: WARNA.navy,
+                        bgcolor: "primary.main",
+                        color: "primary.contrastText",
                         fontSize: 10,
                         fontWeight: 700,
                       }}
                     >
                       {inisial(nama)}
                     </Avatar>
-                    <Typography sx={{ color: WARNA.teks, fontSize: 13 }}>
+                    <Typography sx={{ color: "text.primary", fontSize: 13 }}>
                       {nama}
                     </Typography>
                   </Box>
                 ))}
                 {!meeting.daftarPeserta.length && (
-                  <Typography sx={{ color: WARNA.teksRedup, fontSize: 12 }}>
+                  <Typography sx={{ color: "text.secondary", fontSize: 12 }}>
                     Belum ada peserta meeting.
                   </Typography>
                 )}
