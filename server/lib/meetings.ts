@@ -5,8 +5,7 @@ import type { AuthenticatedUser } from "@/lib/meeting-auth";
 export type MeetingStatus =
   | "terjadwal"
   | "berlangsung"
-  | "selesai"
-  | "dibatalkan";
+  | "selesai";
 export type MeetingType = "offline" | "online";
 
 export interface MeetingInput {
@@ -43,6 +42,8 @@ export interface MeetingRecord extends MeetingInput {
   cancellationReason: string | null;
   cancelledAt: string | null;
   cancelledBy: MeetingParticipant | null;
+  canDelete: boolean;
+  deleteBlockReason: string | null;
   createdBy: {
     id: number;
     name: string;
@@ -64,13 +65,15 @@ interface MeetingRow extends RowDataPacket {
   createdById: number;
   createdByName: string;
   createdByUsername: string;
-  status: MeetingStatus;
+  status: MeetingStatus | "dibatalkan";
   notes: string | null;
   cancellationReason: string | null;
   cancelledAt: string | null;
   cancelledById: number | null;
   cancelledByName: string | null;
   cancelledByUsername: string | null;
+  hasMeetingMinutes: number;
+  hasFollowUps: number;
 }
 
 interface ParticipantRow extends RowDataPacket {
@@ -81,12 +84,12 @@ interface ParticipantRow extends RowDataPacket {
 }
 
 export class MeetingInputError extends Error {}
+export class MeetingDeleteError extends Error {}
 
 const VALID_STATUSES: MeetingStatus[] = [
   "terjadwal",
   "berlangsung",
   "selesai",
-  "dibatalkan",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -256,7 +259,13 @@ function selectMeetingsSql() {
             DATE_FORMAT(m.cancelled_at, '%Y-%m-%dT%H:%i:%sZ') AS cancelledAt,
             canceller.id AS cancelledById,
             canceller.nama AS cancelledByName,
-            canceller.username AS cancelledByUsername
+            canceller.username AS cancelledByUsername,
+            EXISTS (
+              SELECT 1 FROM meeting_minutes mm WHERE mm.meeting_id = m.id
+            ) AS hasMeetingMinutes,
+            EXISTS (
+              SELECT 1 FROM follow_ups f WHERE f.meeting_id = m.id
+            ) AS hasFollowUps
           FROM meetings m
           INNER JOIN users creator ON creator.id = m.created_by
           LEFT JOIN users canceller ON canceller.id = m.cancelled_by`;
@@ -284,37 +293,51 @@ async function attachParticipants(rows: MeetingRow[]): Promise<MeetingRecord[]> 
     participantsByMeeting.set(participant.meetingId, participants);
   }
 
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    meetingDate: row.meetingDate,
-    startTime: row.startTime,
-    endTime: row.endTime,
-    type: row.type,
-    location: row.location,
-    meetingLink: row.meetingLink,
-    agenda: row.agenda,
-    createdBy: {
-      id: row.createdById,
-      name: row.createdByName,
-      username: row.createdByUsername,
-    },
-    status: row.status,
-    notes: row.notes,
-    cancellationReason: row.cancellationReason,
-    cancelledAt: row.cancelledAt,
-    cancelledBy: row.cancelledById === null
-      ? null
-      : {
-          id: row.cancelledById,
-          name: row.cancelledByName ?? "",
-          username: row.cancelledByUsername ?? "",
-        },
-    participantIds: (participantsByMeeting.get(row.id) ?? []).map(
-      (participant) => participant.id,
-    ),
-    participants: participantsByMeeting.get(row.id) ?? [],
-  }));
+  return rows.map((row) => {
+    const status = row.status === "dibatalkan" ? "terjadwal" : row.status;
+    return {
+      id: row.id,
+      title: row.title,
+      meetingDate: row.meetingDate,
+      startTime: row.startTime,
+      endTime: row.endTime,
+      type: row.type,
+      location: row.location,
+      meetingLink: row.meetingLink,
+      agenda: row.agenda,
+      createdBy: {
+        id: row.createdById,
+        name: row.createdByName,
+        username: row.createdByUsername,
+      },
+      status,
+      notes: row.notes,
+      cancellationReason: row.cancellationReason,
+      cancelledAt: row.cancelledAt,
+      cancelledBy: row.cancelledById === null
+        ? null
+        : {
+            id: row.cancelledById,
+            name: row.cancelledByName ?? "",
+            username: row.cancelledByUsername ?? "",
+          },
+      canDelete:
+        status === "terjadwal" &&
+        !row.hasMeetingMinutes &&
+        !row.hasFollowUps,
+      deleteBlockReason: row.hasMeetingMinutes
+        ? row.hasFollowUps
+          ? "Meeting memiliki notulen dan tindak lanjut."
+          : "Meeting memiliki notulen."
+        : row.hasFollowUps
+          ? "Meeting memiliki tindak lanjut."
+          : null,
+      participantIds: (participantsByMeeting.get(row.id) ?? []).map(
+        (participant) => participant.id,
+      ),
+      participants: participantsByMeeting.get(row.id) ?? [],
+    };
+  });
 }
 
 export async function listMeetings(
@@ -538,40 +561,54 @@ export async function updateMeeting(
 
 export class MeetingStateError extends Error {}
 
-export async function cancelMeeting(
-  id: number,
-  reason: string,
-  cancelledBy: number,
-): Promise<boolean> {
-  const [result] = await pool.execute<ResultSetHeader>(
-    `UPDATE meetings
-     SET status = 'dibatalkan', cancellation_reason = ?,
-         cancelled_at = UTC_TIMESTAMP(), cancelled_by = ?
-     WHERE id = ?
-       AND status IN ('terjadwal', 'berlangsung')
-       AND TIMESTAMP(meeting_date, end_time) >
-           DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)`,
-    [reason, cancelledBy, id],
-  );
-  if (result.affectedRows > 0) return true;
-
-  const [rows] = await pool.execute<RowDataPacket[]>(
-    "SELECT id FROM meetings WHERE id = ? LIMIT 1",
-    [id],
-  );
-  if (!rows.length) return false;
-
-  throw new MeetingStateError(
-    "Meeting yang selesai atau sudah dibatalkan tidak dapat dibatalkan.",
-  );
-}
-
 export async function deleteMeeting(id: number): Promise<boolean> {
   const connection = await pool.getConnection();
   let inTransaction = false;
   try {
     await connection.beginTransaction();
     inTransaction = true;
+    const [meetings] = await connection.execute<RowDataPacket[]>(
+      `SELECT status
+       FROM meetings
+       WHERE id = ?
+       FOR UPDATE`,
+      [id],
+    );
+    if (!meetings.length) {
+      await connection.rollback();
+      inTransaction = false;
+      return false;
+    }
+    const status =
+      meetings[0].status === "dibatalkan"
+        ? "terjadwal"
+        : meetings[0].status;
+    if (status !== "terjadwal") {
+      throw new MeetingDeleteError(
+        "Hanya meeting berstatus Dijadwalkan yang dapat dihapus.",
+      );
+    }
+
+    const [minutes] = await connection.execute<RowDataPacket[]>(
+      "SELECT id FROM meeting_minutes WHERE meeting_id = ? LIMIT 1 FOR UPDATE",
+      [id],
+    );
+    const [followUps] = await connection.execute<RowDataPacket[]>(
+      "SELECT id FROM follow_ups WHERE meeting_id = ? LIMIT 1 FOR UPDATE",
+      [id],
+    );
+    if (minutes.length || followUps.length) {
+      const relatedData = [
+        minutes.length ? "notulen" : "",
+        followUps.length ? "tindak lanjut" : "",
+      ]
+        .filter(Boolean)
+        .join(" dan ");
+      throw new MeetingDeleteError(
+        `Meeting tidak dapat dihapus karena memiliki ${relatedData}.`,
+      );
+    }
+
     const [result] = await connection.execute<ResultSetHeader>(
       "DELETE FROM meetings WHERE id = ?",
       [id],

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import DownloadIcon from "@mui/icons-material/Download";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -11,6 +12,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import { ambilPICNotulen, buatTindakLanjutDariKeputusan } from "../../api/followUpApi";
 import { ambilNotulenById, hapusDraftNotulen } from "../../api/meetingMinutesApi";
 import { useAuth } from "../../auth/AuthContext";
@@ -45,6 +47,7 @@ function meetingDetails(meeting) {
 export default function DetailNotulen() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const dark = useTheme().palette.mode === "dark";
   const { pengguna } = useAuth();
   const sekretaris = pengguna?.peran === "Sekretaris";
   const [minute, setMinute] = useState(null);
@@ -61,11 +64,14 @@ export default function DetailNotulen() {
   const [dueDate, setDueDate] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    setPdfError("");
     ambilNotulenById(id, { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) setMinute(data);
@@ -137,6 +143,35 @@ export default function DetailNotulen() {
     }
   };
 
+  const downloadPdf = async () => {
+    if (minute?.status !== "finalized") {
+      setPdfError("Hanya notulen final yang dapat diunduh.");
+      return;
+    }
+    const namaPengunduh = pengguna?.nama?.trim();
+    if (!namaPengunduh) {
+      setPdfError("Nama pengguna tidak tersedia untuk watermark PDF.");
+      return;
+    }
+
+    setDownloadingPdf(true);
+    setPdfError("");
+    try {
+      const { buatDokumenNotulenPDF } = await import("../../utils/notulenPdf.js");
+      const pdf = buatDokumenNotulenPDF({
+        minute,
+        meetingDetails: meetingDetails(minute.meeting),
+        namaPengunduh,
+        waktuUnduh: new Date(),
+      });
+      pdf.save(`Notulen_${minute.meeting.code}.pdf`);
+    } catch (downloadError) {
+      setPdfError(downloadError instanceof Error ? downloadError.message : "PDF notulen tidak dapat dibuat.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const backPath = sekretaris
     ? ruteSekretaris.notulen
     : pengguna?.peran === "Karyawan"
@@ -180,12 +215,48 @@ export default function DetailNotulen() {
             {minute.meeting.code} · {minute.meeting.title}
           </Typography>
         </Box>
-        <Chip
-          label={isDraft ? "Draft" : "Final"}
-          color={isDraft ? "warning" : "success"}
-          variant={isDraft ? "outlined" : "filled"}
-        />
+        <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+          {minute.status === "finalized" && (
+            <Button
+              type="button"
+              variant="contained"
+              startIcon={<DownloadIcon />}
+              onClick={() => void downloadPdf()}
+              disabled={downloadingPdf}
+              aria-busy={downloadingPdf}
+              sx={{
+                minHeight: 44,
+                px: 1.75,
+                color: dark ? "#091827" : "#ffffff",
+                backgroundColor: dark ? "#D9B760" : "#10243a",
+                "& .MuiButton-startIcon": { color: dark ? "#091827" : "#d2b567" },
+                "&:hover": { backgroundColor: dark ? "#E1C572" : "#19344f" },
+                "&.Mui-focusVisible": {
+                  outline: `3px solid ${dark ? "#F7FAFC" : "#a77d2d"}`,
+                  outlineOffset: 2,
+                },
+                "&.Mui-disabled": {
+                  color: dark ? "#B9C7D6" : "#5d6470",
+                  backgroundColor: dark ? "#29465F" : "#d9dce0",
+                  cursor: "not-allowed",
+                },
+              }}
+            >
+              {downloadingPdf ? "Menyiapkan PDF..." : "Download PDF"}
+            </Button>
+          )}
+          <Chip
+            label={isDraft ? "Draft" : "Final"}
+            color={isDraft ? "warning" : "success"}
+            variant={isDraft ? "outlined" : "filled"}
+          />
+        </Box>
       </Box>
+      {pdfError && (
+        <Typography role="alert" sx={{ mb: 2, color: "error.main", fontSize: 13 }}>
+          {pdfError}
+        </Typography>
+      )}
 
       <Box
         component="section"

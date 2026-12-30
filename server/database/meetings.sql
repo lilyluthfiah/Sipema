@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS `meetings` (
   `meeting_link` VARCHAR(2048) NULL,
   `agenda` TEXT NULL,
   `created_by` INT UNSIGNED NOT NULL,
-  `status` ENUM('terjadwal', 'berlangsung', 'selesai', 'dibatalkan')
+  `status` ENUM('terjadwal', 'berlangsung', 'selesai')
     NOT NULL DEFAULT 'terjadwal',
   `notes` TEXT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -1,10 +1,9 @@
-import { requestApi } from "./apiRequest";
+import { requestApi } from "./apiRequest.js";
 
 const STATUS_TAMPIL = {
   terjadwal: "Dijadwalkan",
   berlangsung: "Berlangsung",
   selesai: "Selesai",
-  dibatalkan: "Dibatalkan",
 };
 
 function formatTanggal(value, options) {
@@ -26,7 +25,9 @@ export function meetingDariApi(meeting) {
     : [];
   const startTime = String(meeting.startTime || "").slice(0, 5);
   const endTime = String(meeting.endTime || "").slice(0, 5);
-  const status = STATUS_TAMPIL[meeting.status] || meeting.status;
+  const statusApi =
+    meeting.status === "dibatalkan" ? "terjadwal" : meeting.status;
+  const status = STATUS_TAMPIL[statusApi] || statusApi;
   const dateLabel = formatTanggal(meeting.meetingDate, {
     day: "numeric",
     month: "short",
@@ -61,7 +62,7 @@ export function meetingDariApi(meeting) {
     daftarPesertaIds: participants.map((participant) => Number(participant.id)),
     peserta: participants.length,
     status,
-    statusApi: meeting.status,
+    statusApi,
     dibuatOleh: meeting.createdBy?.name || "",
     catatan: meeting.notes || "",
     notulen: { pembahasan: "", keputusan: "" },
@@ -114,18 +115,6 @@ export async function simpanMeeting(input, id, options = {}) {
       ...options,
       method: id ? "PUT" : "POST",
       body: JSON.stringify(payload),
-    },
-  );
-  return data.meeting ? meetingDariApi(data.meeting) : null;
-}
-
-export async function batalkanMeeting(id, reason, options = {}) {
-  const data = await requestApi(
-    `/api/meetings/${encodeURIComponent(id)}/cancel`,
-    {
-      ...options,
-      method: "POST",
-      body: JSON.stringify({ reason }),
     },
   );
   return data.meeting ? meetingDariApi(data.meeting) : null;

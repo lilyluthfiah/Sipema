@@ -154,8 +154,15 @@ path `/api` ke backend lokal di port 3000.
 | `PUT` | `/api/admin/permissions` | Admin |
 
 `GET /api/meetings` menerima filter `search`, `date` (`YYYY-MM-DD`), `status`
-(`terjadwal`, `berlangsung`, `selesai`, `dibatalkan`), `month`, `year`, dan
+(`terjadwal`, `berlangsung`, `selesai`), `month`, `year`, dan
 `type` (`offline` atau `online`).
+
+Untuk database yang sudah berjalan, jalankan `database/meeting-status-three-states.sql`
+satu kali sebelum deploy. Status lama `dibatalkan` dipetakan ke `terjadwal`;
+baris meeting dan relasinya tetap dipertahankan. Penghapusan meeting hanya
+diizinkan untuk Admin/Sekretaris dan meeting terjadwal tanpa notulen atau tindak
+lanjut. Dokumentasi saat ini disimpan di browser, sehingga UI juga mencegah
+penghapusan meeting yang memiliki dokumentasi lokal.
 
 `GET /api/admin/dashboard-stats?month=YYYY-MM` menghitung meeting pada bulan
 tersebut, tindak lanjut belum selesai, tindak lanjut selesai, dan seluruh akun

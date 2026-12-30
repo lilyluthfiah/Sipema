@@ -7,7 +7,6 @@ import Typography from "@mui/material/Typography";
 import { ambilTindakLanjut } from "../../api/followUpApi";
 import { detailTindakLanjutKaryawanPath } from "../../router/rute";
 import { animasiMasuk } from "../../theme/animasi";
-import { WARNA } from "../../theme/sipemaTheme";
 
 export default function TindakLanjutKaryawan() {
   const navigate = useNavigate();
@@ -43,7 +42,7 @@ export default function TindakLanjutKaryawan() {
           component="h1"
           sx={{
             m: 0,
-            color: WARNA.teksGelap,
+            color: "text.primary",
             fontSize: { xs: 23, md: 28 },
             fontWeight: 800,
             letterSpacing: "-0.8px",
@@ -51,7 +50,7 @@ export default function TindakLanjutKaryawan() {
         >
           Tindak lanjut saya
         </Typography>
-        <Typography sx={{ mt: 0.75, color: WARNA.teksRedup, fontSize: 13 }}>
+        <Typography sx={{ mt: 0.75, color: "text.secondary", fontSize: 13 }}>
           Tindak lanjut yang ditugaskan kepada Anda sebagai PIC.
         </Typography>
       </Box>
@@ -65,7 +64,8 @@ export default function TindakLanjutKaryawan() {
           p: { xs: "16px 12px", md: "18px 16px" },
           display: "grid",
           placeItems: "center",
-          border: `1px solid ${WARNA.garis}`,
+          border: "1px solid",
+          borderColor: "divider",
           borderRadius: "10px",
           backgroundColor: "background.paper",
           textAlign: "center",
@@ -104,7 +104,8 @@ export default function TindakLanjutKaryawan() {
                   alignItems: "center",
                   justifyContent: "space-between",
                   gap: 1.5,
-                  border: `1px solid ${WARNA.garis}`,
+                  border: "1px solid",
+                  borderColor: "divider",
                   borderRadius: 2,
                   textAlign: "left",
                 }}

@@ -26,21 +26,18 @@ const STATUS_TABS = [
   { label: "Dijadwalkan", value: "terjadwal" },
   { label: "Berlangsung", value: "berlangsung" },
   { label: "Selesai", value: "selesai" },
-  { label: "Dibatalkan", value: "dibatalkan" },
 ];
 
 const STATUS_STYLE = {
   light: {
-    terjadwal: { backgroundColor: "#F5EBCB", color: "#6C561D" },
-    berlangsung: { backgroundColor: "#E1EBF7", color: "#35577C" },
+    terjadwal: { backgroundColor: "#EAF2F8", color: "#214E78" },
+    berlangsung: { backgroundColor: "#FFF3CE", color: "#70510B" },
     selesai: { backgroundColor: "#E2F1E8", color: "#2D684C" },
-    dibatalkan: { backgroundColor: "#F5E2DF", color: "#8A4038" },
   },
   dark: {
-    terjadwal: { backgroundColor: "#4A3B1A", color: "#F5D98D" },
-    berlangsung: { backgroundColor: "#193C55", color: "#B8DDF4" },
+    terjadwal: { backgroundColor: "#193C55", color: "#B8DDF4" },
+    berlangsung: { backgroundColor: "#4A3B1A", color: "#F5D98D" },
     selesai: { backgroundColor: "#1B4333", color: "#A9E4BD" },
-    dibatalkan: { backgroundColor: "#4B2929", color: "#FFC1B8" },
   },
 };
 
@@ -140,7 +137,6 @@ export default function MonitoringMeetingPage() {
       terjadwal: 0,
       berlangsung: 0,
       selesai: 0,
-      dibatalkan: 0,
     };
     meetings.forEach((meeting) => {
       if (Object.hasOwn(counts, meeting.statusApi) && meeting.statusApi) {

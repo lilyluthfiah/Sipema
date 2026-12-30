@@ -33,7 +33,7 @@ function buatTema(mode) {
       },
       text: {
         primary: gelap ? "#F7FAFC" : "#102A43",
-        secondary: gelap ? "#B9C7D6" : "#60758A",
+        secondary: gelap ? "#B9C7D6" : "#566B80",
       },
       divider: gelap ? "#29465F" : "#DCE5EF",
       error: { main: gelap ? "#FFB4AB" : "#B42318" },
@@ -113,14 +113,12 @@ function SidebarSekretaris({ meetings, sedangMemuat, onItemClick }) {
     terjadwal: meetings.filter((item) => item.statusApi === "terjadwal").length,
     berlangsung: meetings.filter((item) => item.statusApi === "berlangsung").length,
     selesai: meetings.filter((item) => item.statusApi === "selesai").length,
-    dibatalkan: meetings.filter((item) => item.statusApi === "dibatalkan").length,
   };
 
   const statusRows = [
-    { label: "Dijadwalkan", count: statusCount.terjadwal, color: "#D9B760" },
-    { label: "Berlangsung", count: statusCount.berlangsung, color: "#5E9BBE" },
+    { label: "Dijadwalkan", count: statusCount.terjadwal, color: "#5E9BBE" },
+    { label: "Berlangsung", count: statusCount.berlangsung, color: "#D9B760" },
     { label: "Selesai", count: statusCount.selesai, color: "#2FA66A" },
-    { label: "Dibatalkan", count: statusCount.dibatalkan, color: "#D95757" },
   ];
 
   return (

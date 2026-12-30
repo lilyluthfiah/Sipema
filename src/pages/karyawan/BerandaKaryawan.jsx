@@ -21,10 +21,9 @@ const NAMA_BULAN = [
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
 const WARNA_STATUS = {
-  terjadwal: "#D9B760",
-  berlangsung: "#5E9BBE",
+  terjadwal: "#5E9BBE",
+  berlangsung: "#D9B760",
   selesai: "#2FA66A",
-  dibatalkan: "#D95757",
 };
 const MEETINGS_EMPTY = [];
 
@@ -264,7 +263,6 @@ export default function BerandaKaryawan() {
       meetings
         .filter((meeting) =>
           meeting.tanggalISO >= todayISO &&
-          meeting.statusApi !== "dibatalkan" &&
           meeting.statusApi !== "selesai",
         )
         .sort((a, b) => `${a.tanggalISO}${a.jamMulai}`.localeCompare(`${b.tanggalISO}${b.jamMulai}`))

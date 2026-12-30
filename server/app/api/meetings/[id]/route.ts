@@ -3,6 +3,7 @@ import { getAuthenticatedUser } from "@/lib/meeting-auth";
 import {
   deleteMeeting,
   getMeetingById,
+  MeetingDeleteError,
   MeetingInputError,
   MeetingStateError,
   parseMeetingId,
@@ -122,9 +123,9 @@ export async function DELETE(_request: Request, context: RouteContext) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) return unauthorized();
-    if (user.role !== "Admin") {
+    if (!canManageMeetings(user)) {
       return NextResponse.json(
-        { success: false, message: "Hanya Admin yang dapat menghapus meeting." },
+        { success: false, message: "Anda tidak memiliki akses untuk menghapus meeting." },
         { status: 403 },
       );
     }
@@ -146,6 +147,12 @@ export async function DELETE(_request: Request, context: RouteContext) {
       message: "Meeting berhasil dihapus.",
     });
   } catch (error) {
+    if (error instanceof MeetingDeleteError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: 409 },
+      );
+    }
     console.error("DELETE /api/meetings/[id] error:", error);
     return NextResponse.json(
       { success: false, message: "Meeting tidak dapat dihapus." },

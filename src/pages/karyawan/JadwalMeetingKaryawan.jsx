@@ -15,6 +15,8 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { useNavigate, useOutletContext } from "react-router-dom";
@@ -24,10 +26,9 @@ import { animasiMasuk } from "../../theme/animasi";
 
 const OPSI_STATUS = [
   "Semua status",
-  "Terjadwalkan",
+  "Dijadwalkan",
   "Berlangsung",
   "Selesai",
-  "Dibatalkan",
 ];
 
 function BadgeStatus({ status }) {
@@ -35,24 +36,19 @@ function BadgeStatus({ status }) {
   const dark = theme.palette.mode === "dark";
   const isSelesai = status === "Selesai";
   const isBerlangsung = status === "Berlangsung";
-  const isDibatalkan = status === "Dibatalkan";
 
-  let background = "#D9B760";
-  let color = "#091827";
-  let borderColor = "#D9B760";
+  let background = dark ? "#193C55" : "#EAF2F8";
+  let color = dark ? "#B8DDF4" : "#214E78";
+  let borderColor = dark ? "#5E9BBE" : "#B8D3EA";
 
   if (isSelesai) {
     background = dark ? "#1B4333" : "#ecfdf5";
-    color = dark ? "#A9E4BD" : "#16a34a";
+    color = dark ? "#A9E4BD" : "#256440";
     borderColor = dark ? "#2FA66A" : "#bbf7d0";
   } else if (isBerlangsung) {
-    background = dark ? "#193C55" : "#091827";
-    color = dark ? "#B8DDF4" : "#ffffff";
-    borderColor = dark ? "#5E9BBE" : "#091827";
-  } else if (isDibatalkan) {
-    background = dark ? "#4B2929" : "#ffffff";
-    color = dark ? "#FFC1B8" : "#091827";
-    borderColor = dark ? "#D95757" : "#D9B760";
+    background = dark ? "#4A3B1A" : "#FFF3CE";
+    color = dark ? "#F5D98D" : "#70510B";
+    borderColor = dark ? "#D9B760" : "#E6C66A";
   }
 
   return (
@@ -93,10 +89,9 @@ export default function JadwalMeetingKaryawan() {
   useEffect(() => {
     const controller = new AbortController();
     const statusApi = {
-      Terjadwalkan: "terjadwal",
+      Dijadwalkan: "terjadwal",
       Berlangsung: "berlangsung",
       Selesai: "selesai",
-      Dibatalkan: "dibatalkan",
     }[statusFilter];
     const timer = window.setTimeout(async () => {
       setLoading(true);
@@ -399,7 +394,9 @@ export default function JadwalMeetingKaryawan() {
                   textAlign: "left",
                   whiteSpace: "nowrap",
                 },
-                "& thead th:last-child": { textAlign: "center" },
+                "& thead th:nth-of-type(5), & thead th:last-child": {
+                  textAlign: "center",
+                },
                 "& tbody td": {
                   px: "12px",
                   py: "14px",
@@ -420,8 +417,12 @@ export default function JadwalMeetingKaryawan() {
                   <TableCell sx={{ width: "17%" }}>Waktu</TableCell>
                   <TableCell sx={{ width: "19%" }}>Lokasi</TableCell>
                   <TableCell sx={{ width: "9%" }}>Peserta</TableCell>
-                  <TableCell sx={{ width: "15%" }}>Status</TableCell>
-                  <TableCell sx={{ width: "12%" }}>Aksi</TableCell>
+                  <TableCell align="center" sx={{ width: "15%" }}>
+                    Status
+                  </TableCell>
+                  <TableCell align="center" sx={{ width: "12%" }}>
+                    Aksi
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -472,6 +473,7 @@ export default function JadwalMeetingKaryawan() {
                           color: "text.secondary",
                           fontSize: 11,
                           mt: "2px",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {meeting.waktu}
@@ -496,43 +498,50 @@ export default function JadwalMeetingKaryawan() {
                       </Typography>
                     </TableCell>
 
-                    <TableCell>
+                    <TableCell align="center">
                       <BadgeStatus
                         status={
                           meeting.statusApi === "terjadwal"
-                            ? "Terjadwalkan"
+                            ? "Dijadwalkan"
                             : meeting.status
                         }
                       />
                     </TableCell>
 
-                    <TableCell sx={{ textAlign: "center" }}>
-                      <Button
-                        variant="outlined"
-                        startIcon={<VisibilityOutlinedIcon fontSize="small" />}
-                        onClick={() =>
-                          navigate(detailMeetingKaryawanPath(meeting.id))
-                        }
-                        sx={{
-                          flexShrink: 0,
-                          px: "12px",
-                          py: "6px",
-                          minHeight: 40,
-                          borderRadius: "8px",
-                          fontSize: 11,
-                          fontWeight: 600,
-                          bgcolor: dark ? "primary.main" : "#091827",
-                          borderColor: dark ? "primary.main" : "#091827",
-                          color: dark ? "primary.contrastText" : "#ffffff",
-                          "& .MuiButton-startIcon": { mr: 0.75 },
-                          "&:hover": {
-                            bgcolor: dark ? "primary.main" : "#102940",
-                            borderColor: dark ? "primary.main" : "#102940",
-                          },
-                        }}
-                      >
-                        Detail
-                      </Button>
+                    <TableCell align="center">
+                      <Tooltip title="Detail meeting" describeChild>
+                        <IconButton
+                          aria-label={`Lihat detail meeting ${meeting.judul}`}
+                          disableRipple
+                          onClick={() =>
+                            navigate(detailMeetingKaryawanPath(meeting.id))
+                          }
+                          sx={{
+                            width: 44,
+                            height: 44,
+                            p: 1,
+                            color: dark ? "text.primary" : "#0C1928",
+                            backgroundColor: "transparent",
+                            "&:hover": {
+                              backgroundColor: "transparent",
+                              transform: "scale(1.08)",
+                            },
+                            "&:active": {
+                              backgroundColor: "transparent",
+                              transform: "scale(0.96)",
+                            },
+                            "&:focus-visible": {
+                              outline: `2px solid ${dark ? "#D9B760" : "#0C1928"}`,
+                              outlineOffset: 2,
+                            },
+                          }}
+                        >
+                          <VisibilityOutlinedIcon
+                            aria-hidden="true"
+                            fontSize="small"
+                          />
+                        </IconButton>
+                      </Tooltip>
                     </TableCell>
                   </TableRow>
                 ))}
