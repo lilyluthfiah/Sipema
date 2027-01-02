@@ -10,7 +10,6 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
-import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
@@ -105,7 +104,6 @@ const ikonMenu = {
   [rute.hakAkses]: <AdminPanelSettingsOutlinedIcon />,
   [rute.monitoringMeeting]: <CalendarMonthOutlinedIcon />,
   [rute.tindakLanjut]: <ChecklistOutlinedIcon />,
-  [rute.notulen]: <DescriptionOutlinedIcon />,
   [rute.laporan]: <AssessmentOutlinedIcon />,
 };
 
@@ -476,6 +474,7 @@ export default function DashboardAdmin() {
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <DashboardHeader
             title={judulHalaman(location.pathname)}
+            showTitle={false}
             mode={mode}
             isMobile={isMobile}
             sidebarExpanded={

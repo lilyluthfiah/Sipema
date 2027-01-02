@@ -12,6 +12,7 @@ import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 
 export default function DashboardHeader({
   title,
+  showTitle = true,
   mode,
   isMobile,
   sidebarExpanded,
@@ -61,16 +62,18 @@ export default function DashboardHeader({
           <MenuIcon />
         </IconButton>
 
-        <Typography
-          component="h1"
-          sx={{
-            color: "text.primary",
-            fontSize: { xs: 15, md: 16 },
-            fontWeight: 800,
-          }}
-        >
-          {title}
-        </Typography>
+        {showTitle && (
+          <Typography
+            component="h1"
+            sx={{
+              color: "text.primary",
+              fontSize: { xs: 15, md: 16 },
+              fontWeight: 800,
+            }}
+          >
+            {title}
+          </Typography>
+        )}
       </Box>
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
