@@ -40,8 +40,6 @@ import DetailTindakLanjutKaryawan from "./pages/karyawan/DetailTindakLanjutKarya
      - /monitoring-meeting
      - /monitoring-meeting/:id  (detail meeting admin)
      - /tindak-lanjut
-     - /notulen
-     - /notulen/:id
      - /laporan
    - /sekretaris       : dashboard sekretaris (protected)
      - /sekretaris/beranda
@@ -85,7 +83,7 @@ function App() {
         <Routes>
           <Route path={rute.login} element={<LoginPage />} />
 
-          {/* RUTE ADMIN (PRESERVED 100%) */}
+          {/* RUTE ADMIN */}
           <Route
             path="/"
             element={
@@ -103,8 +101,6 @@ function App() {
             <Route path="monitoring-meeting/:id/ubah" element={<FormMeetingSekretaris />} />
             <Route path="monitoring-meeting/:id" element={<DetailMeeting />} />
             <Route path="tindak-lanjut" element={<TindakLanjutPage />} />
-            <Route path="notulen" element={<DaftarNotulen />} />
-            <Route path="notulen/:id" element={<DetailNotulen />} />
             <Route path="laporan" element={<LaporanPage />} />
           </Route>
 

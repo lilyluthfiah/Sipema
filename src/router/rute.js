@@ -49,7 +49,6 @@ export const menuNavigasi = [
   { nama: "Hak akses", path: rute.hakAkses },
   { nama: "Monitoring meeting", path: rute.monitoringMeeting },
   { nama: "Tindak lanjut", path: rute.tindakLanjut },
-  { nama: "Notulen Meeting", path: rute.notulen },
   { nama: "Laporan", path: rute.laporan },
 ];
 

@@ -11,7 +11,6 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
-import AddIcon from "@mui/icons-material/Add";
 import { useAuth } from "../../auth/AuthContext";
 import { ambilStatistikAdmin } from "../../api/adminApi";
 import { detailMeetingPath, rute } from "../../router/rute";
@@ -56,7 +55,7 @@ function sapaanHariIni() {
   return "Selamat malam";
 }
 
-function KalenderMeeting({ meetings, sedangMemuat, pesanError, onTambah, onDetail }) {
+function KalenderMeeting({ meetings, sedangMemuat, pesanError, onDetail }) {
   const [hariIni] = useState(() => mulaiHari(new Date()));
   const [selectedDate, setSelectedDate] = useState(hariIni);
   const [visibleMonth, setVisibleMonth] = useState(
@@ -81,10 +80,6 @@ function KalenderMeeting({ meetings, sedangMemuat, pesanError, onTambah, onDetai
   const pindahBulan = (offset) => {
     setVisibleMonth((previous) => new Date(previous.getFullYear(), previous.getMonth() + offset, 1));
   };
-  const pilihHariIni = () => {
-    setSelectedDate(hariIni);
-    setVisibleMonth(new Date(hariIni.getFullYear(), hariIni.getMonth(), 1));
-  };
 
   return (
     <Box
@@ -107,14 +102,6 @@ function KalenderMeeting({ meetings, sedangMemuat, pesanError, onTambah, onDetai
             Kalender Meeting
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={onTambah}
-          sx={{ minHeight: 44, bgcolor: "primary.main", color: "primary.contrastText" }}
-        >
-          Tambah Meeting
-        </Button>
       </Box>
 
       <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 0.5 }}>
@@ -137,13 +124,6 @@ function KalenderMeeting({ meetings, sedangMemuat, pesanError, onTambah, onDetai
         <Typography aria-live="polite" sx={{ color: "text.primary", fontSize: { xs: 12, md: 14 }, fontWeight: 800, textAlign: "center" }}>
           {NAMA_BULAN[visibleMonth.getMonth()]} {visibleMonth.getFullYear()}
         </Typography>
-        <Button
-          variant="outlined"
-          onClick={pilihHariIni}
-          sx={{ minHeight: 44, px: { xs: 1, sm: 2 }, borderColor: "divider", color: "text.primary" }}
-        >
-          Hari Ini
-        </Button>
       </Box>
 
       <Box
@@ -512,7 +492,6 @@ export default function Beranda() {
           meetings={meetings}
           sedangMemuat={meetingsLoading}
           pesanError={meetingsError}
-          onTambah={() => navigate(rute.meetingBaru)}
           onDetail={(id) => navigate(detailMeetingPath(id))}
         />
 

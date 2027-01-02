@@ -300,13 +300,29 @@ const gayaTombolBahaya = {
 const gayaCari = {
   width: "100%",
   maxWidth: "none",
+  minWidth: 0,
   "& .MuiOutlinedInput-root": {
-    height: 40,
+    minHeight: 40,
     borderRadius: "7px",
+    backgroundColor: PALET.paper,
+    color: PALET.text,
+    "&:hover .MuiOutlinedInput-notchedOutline": {
+      borderColor: PALET.textMuted,
+    },
+    "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+      borderColor: PALET.gold,
+    },
+  },
+  "& .MuiOutlinedInput-notchedOutline": {
+    borderColor: PALET.border,
   },
   "& .MuiOutlinedInput-input": {
     padding: "9px 12px",
-    fontSize: 11,
+    fontSize: 12,
+  },
+  "& .MuiOutlinedInput-input::placeholder": {
+    color: PALET.textMuted,
+    opacity: 1,
   },
   "& .MuiInputAdornment-root": {
     marginRight: "8px",
@@ -356,9 +372,10 @@ const gayaTabel = {
   tableLayout: "fixed",
   borderCollapse: "collapse",
   "& thead th": {
-    padding: "0 8px 11px",
-    borderBottom: `1px solid ${PALET.border}`,
-    color: PALET.textMuted,
+    padding: "12px 12px",
+    borderBottom: "none",
+    backgroundColor: "#1C2E4D",
+    color: "#FFFFFF",
     fontSize: 10,
     fontWeight: 750,
     letterSpacing: "0.4px",
@@ -480,38 +497,33 @@ function TabelPengguna({
             <h1>Data pengguna</h1>
             <p>Kelola akun dan akses pengguna SIPEMA.</p>
           </Box>
-
-          <Button
-            variant="contained"
-            disableElevation
-            startIcon={<IkonTambah />}
-            onClick={onTambah}
-            disabled={actionsDisabled}
-            sx={gayaTombolUtama}
-          >
-            Tambah pengguna
-          </Button>
         </Box>
 
         <Box
           component="section"
           aria-label="Daftar pengguna"
-          sx={gayaKartu(mounted)}
+          sx={{ minWidth: 0, mb: 1.5 }}
         >
           <Box
             sx={{
-              width: "100%",
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "minmax(0, 1fr)",
+                lg: "minmax(0, 1fr) 390px",
+              },
+              alignItems: "center",
+              gap: { xs: 1, lg: 2 },
               borderBottom: `1px solid ${PALET.border}`,
-              mb: "14px",
             }}
           >
             <Tabs
               value={peranFilter}
               onChange={(_event, value) => setPeranFilter(value)}
               variant="scrollable"
-              scrollButtons={false}
+              scrollButtons="auto"
               aria-label="Filter pengguna berdasarkan peran"
               sx={{
+                minWidth: 0,
                 minHeight: 44,
                 "& .MuiTabs-indicator": {
                   height: 2,
@@ -561,27 +573,71 @@ function TabelPengguna({
                 );
               })}
             </Tabs>
-          </Box>
 
-          <Box sx={{ mb: "14px" }}>
-            <TextField
-              size="small"
-              value={cari}
-              onChange={(event) => setCari(event.target.value)}
-              placeholder="Nama atau username"
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <IkonCari />
-                    </InputAdornment>
-                  ),
-                },
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: { xs: "stretch", sm: "flex-end" },
+                gap: 1,
+                minWidth: 0,
               }}
-              sx={gayaCari}
-            />
+            >
+              <TextField
+                id="pengguna-search"
+                size="small"
+                value={cari}
+                onChange={(event) => setCari(event.target.value)}
+                placeholder="Nama atau username"
+                aria-label="Nama atau username"
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <IkonCari />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                sx={{
+                  ...gayaCari,
+                  flex: { xs: "1 1 0", sm: "0 0 230px" },
+                  minWidth: 0,
+                }}
+              />
+              <Button
+                variant="contained"
+                disableElevation
+                aria-label="Tambah pengguna"
+                startIcon={<IkonTambah />}
+                onClick={onTambah}
+                disabled={actionsDisabled}
+                sx={{
+                  ...gayaTombolUtama,
+                  minWidth: { xs: 44, sm: "auto" },
+                  width: { xs: 44, sm: "auto" },
+                  padding: { xs: 0, sm: "11px 16px" },
+                  "& .MuiButton-startIcon": {
+                    margin: { xs: 0, sm: "0 8px 0 -4px" },
+                  },
+                }}
+              >
+                <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+                  Tambah pengguna
+                </Box>
+              </Button>
+            </Box>
           </Box>
+        </Box>
 
+        <Box
+          sx={{
+            ...gayaKartu(mounted),
+            padding: 0,
+            overflow: "hidden",
+            "@media (max-width:700px)": { padding: 0 },
+          }}
+        >
           <Box
             id="pengguna-tabpanel"
             role="tabpanel"
@@ -850,24 +906,6 @@ function TabelPengguna({
             )}
           </Box>
 
-          <Box
-            sx={{
-              marginTop: "12px",
-              paddingTop: "10px",
-              borderTop: `1px solid ${PALET.border}`,
-              display: "flex",
-              justifyContent: "space-between",
-              gap: "12px",
-              flexWrap: "wrap",
-              color: PALET.textSubtle,
-              fontSize: 10,
-            }}
-          >
-            <span>
-              Menampilkan {daftarTersaring.length} dari{" "}
-              {daftarPengguna.length} pengguna
-            </span>
-          </Box>
         </Box>
       </Box>
 
